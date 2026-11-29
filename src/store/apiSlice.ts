@@ -1235,7 +1235,33 @@ export const apiSlice = createApi({
       query: () => "/api/lms/smartboard/lectures",
     }),
     getStudentSmartBoardLesson: builder.query<
-      { lessonId: string; lessonTitle: string; studyBoard: any; shortNotes?: any; cached: boolean },
+      {
+        lessonId: string;
+        lessonTitle: string;
+        studyBoard: any;
+        shortNotes?: any;
+        processedChunks?: Array<{
+          index: number;
+          totalChunks: number;
+          title: string;
+          summary: string;
+          detailedExplanation: string;
+          keyPoints: string[];
+          keyTerms: string[];
+          formulaOrCode?: string;
+          workedExample?: string;
+          smartboardSteps: Array<{
+            title: string;
+            formula: string;
+            detail: string;
+            highlightLabel: string;
+          }>;
+          diagramNodes: string[];
+          contextCarryover: string;
+          wordCount: number;
+        }>;
+        cached: boolean;
+      },
       { lessonId: string; language?: string }
     >({
       query: ({ lessonId, language }) =>

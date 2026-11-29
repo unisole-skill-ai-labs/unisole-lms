@@ -10,6 +10,8 @@ import {
   Send,
   Layers,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   useDeleteSmartboardNoteMutation,
@@ -25,6 +27,61 @@ import {
   TldrawSmartboardCanvas,
   TldrawSmartboardHandle,
 } from "../components/lms/TldrawSmartboardCanvas";
+
+interface ProcessedChunk {
+  index: number;
+  totalChunks: number;
+  title: string;
+  summary: string;
+  detailedExplanation: string;
+  keyPoints: string[];
+  keyTerms: string[];
+  formulaOrCode?: string;
+  workedExample?: string;
+  smartboardSteps: Array<{
+    title: string;
+    formula: string;
+    detail: string;
+    highlightLabel: string;
+  }>;
+  diagramNodes: string[];
+  contextCarryover: string;
+  wordCount: number;
+}
+
+function convertChunkToPlan(lessonTitle: string, chunk: ProcessedChunk): SmartboardPlan {
+  const nodes = (chunk.diagramNodes?.length ? chunk.diagramNodes : chunk.keyTerms).slice(0, 5);
+  const steps = (chunk.smartboardSteps || []).slice(0, 4).map((s, idx) => ({
+    title: s.title || `Step ${idx + 1}`,
+    formula: s.formula || (idx === 0 ? chunk.formulaOrCode || "" : ""),
+    detail: s.detail,
+    highlightLabel: s.highlightLabel || s.title,
+  }));
+
+  return {
+    title: `${lessonTitle} — Part ${chunk.index}/${chunk.totalChunks}: ${chunk.title}`,
+    whyItMatters: chunk.summary,
+    diagram: {
+      type: "concept_map",
+      title: chunk.title,
+      labels: nodes,
+      nodes,
+    },
+    steps:
+      steps.length > 0
+        ? steps
+        : [
+            {
+              title: chunk.title,
+              formula: chunk.formulaOrCode || "",
+              detail: chunk.detailedExplanation.slice(0, 400),
+              highlightLabel: chunk.title,
+            },
+          ],
+    tip: chunk.keyPoints?.[0] || chunk.contextCarryover || "Review key terms carefully.",
+    summary: chunk.summary,
+  };
+}
 
 function convertStudyBoardToPlan(
   lessonTitle: string,
@@ -89,6 +146,11 @@ export default function SmartBoardPage() {
   const lectures = lecturesData?.lectures ?? [];
   const [selectedLessonId, setSelectedLessonId] = useState<string>("");
   const [language, setLanguage] = useState<string>("");
+  const [selectedChunkIdx, setSelectedChunkIdx] = useState<number>(0);
+
+  useEffect(() => {
+    setSelectedChunkIdx(0);
+  }, [selectedLessonId]);
 
   useEffect(() => {
     if (!selectedLessonId && lectures.length > 0) {
@@ -124,10 +186,20 @@ export default function SmartBoardPage() {
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [activeSavedNote, setActiveSavedNote] = useState<SmartboardPlan | null>(null);
 
+  const processedChunks = boardData?.processedChunks ?? [];
+  const activeChunk =
+    processedChunks.length > 0
+      ? processedChunks[Math.min(selectedChunkIdx, processedChunks.length - 1)]
+      : null;
+
   const learnPlan = useMemo(() => {
-    if (!boardData?.studyBoard || !activeLecture) return null;
+    if (!activeLecture) return null;
+    if (activeChunk) {
+      return convertChunkToPlan(activeLecture.lessonTitle, activeChunk);
+    }
+    if (!boardData?.studyBoard) return null;
     return convertStudyBoardToPlan(activeLecture.lessonTitle, boardData.studyBoard);
-  }, [boardData, activeLecture]);
+  }, [boardData, activeLecture, activeChunk]);
 
   const activeCanvasPlan =
     mode === "doubt"
@@ -360,14 +432,110 @@ export default function SmartBoardPage() {
               Unable to load SmartBoard for this lecture right now.
             </div>
           ) : learnView === "canvas" && learnPlan ? (
-            <TldrawSmartboardCanvas
-              ref={canvasRef}
-              plan={learnPlan}
-              onSaveNotes={handleSaveCurrentNotes}
-              onPrintNotes={handlePrint}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={() => setIsFullscreen((f) => !f)}
-            />
+            <div className="space-y-4">
+              {processedChunks.length > 0 && activeChunk && (
+                <div className="p-3.5 rounded-2xl border border-[#cbd5e1] bg-white space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#2563eb]">
+                        Sequential Lecture Chunk {activeChunk.index} of {processedChunks.length}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {activeChunk.title}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={selectedChunkIdx <= 0}
+                        onClick={() => setSelectedChunkIdx((i) => Math.max(0, i - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Prev Chunk
+                      </button>
+                      <button
+                        type="button"
+                        disabled={selectedChunkIdx >= processedChunks.length - 1}
+                        onClick={() =>
+                          setSelectedChunkIdx((i) => Math.min(processedChunks.length - 1, i + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold disabled:opacity-40 hover:bg-blue-700 cursor-pointer"
+                      >
+                        Next Chunk
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {processedChunks.map((ch, idx) => (
+                      <button
+                        key={ch.index}
+                        type="button"
+                        onClick={() => setSelectedChunkIdx(idx)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                          idx === selectedChunkIdx
+                            ? "bg-[#2563eb] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {ch.index}. {ch.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <TldrawSmartboardCanvas
+                ref={canvasRef}
+                plan={learnPlan}
+                onSaveNotes={handleSaveCurrentNotes}
+                onPrintNotes={handlePrint}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => setIsFullscreen((f) => !f)}
+              />
+
+              {activeChunk && (
+                <div className="p-4 rounded-2xl border border-[#cbd5e1] bg-white space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Chunk {activeChunk.index} Detailed Explanation: {activeChunk.title}
+                    </h4>
+                    <span className="text-[11px] font-medium text-slate-500">
+                      {activeChunk.wordCount} words
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                    {activeChunk.detailedExplanation}
+                  </p>
+                  {activeChunk.keyPoints.length > 0 && (
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                      {activeChunk.keyPoints.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {activeChunk.workedExample && (
+                    <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-slate-800">
+                      <span className="font-semibold text-[#2563eb]">Example: </span>
+                      {activeChunk.workedExample}
+                    </div>
+                  )}
+                  {activeChunk.keyTerms.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {activeChunk.keyTerms.map((term, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
+                        >
+                          {term}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <StudyBoardRenderer
               board={boardData.studyBoard}
