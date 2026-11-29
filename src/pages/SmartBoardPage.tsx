@@ -83,30 +83,107 @@ function convertChunkToPlan(lessonTitle: string, chunk: ProcessedChunk): Smartbo
   };
 }
 
+function convertChunksToDeckPlan(lessonTitle: string, chunks: ProcessedChunk[]): SmartboardPlan {
+  const steps =
+    chunks.length >= 10
+      ? chunks.map((ch) => ({
+          title: `${ch.index}. ${ch.title}`,
+          formula: ch.formulaOrCode || "",
+          detail: ch.keyPoints?.length
+            ? ch.keyPoints.slice(0, 3).join(" • ")
+            : ch.summary,
+          highlightLabel: ch.title,
+          diagramNodes: (ch.diagramNodes?.length ? ch.diagramNodes : ch.keyTerms).slice(0, 4),
+        }))
+      : chunks.flatMap((ch) => {
+          const chNodes = (ch.diagramNodes?.length ? ch.diagramNodes : ch.keyTerms).slice(0, 4);
+          if (ch.smartboardSteps?.length) {
+            return ch.smartboardSteps.map((s) => ({
+              title: `[Part ${ch.index}] ${s.title}`,
+              formula: s.formula || ch.formulaOrCode || "",
+              detail: s.detail,
+              highlightLabel: s.highlightLabel || ch.title,
+              diagramNodes: chNodes,
+            }));
+          }
+          return [
+            {
+              title: `${ch.index}. ${ch.title}`,
+              formula: ch.formulaOrCode || "",
+              detail: ch.summary,
+              highlightLabel: ch.title,
+              diagramNodes: chNodes,
+            },
+          ];
+        });
+
+  const firstNodes = (chunks[0]?.diagramNodes?.length
+    ? chunks[0].diagramNodes
+    : chunks.map((c) => c.title)
+  ).slice(0, 4);
+
+  return {
+    title: lessonTitle,
+    whyItMatters: chunks[0]?.summary || "",
+    diagram: {
+      type: "concept_map",
+      title: lessonTitle,
+      labels: firstNodes,
+      nodes: firstNodes,
+    },
+    steps,
+    tip: chunks[chunks.length - 1]?.keyPoints?.[0] || "Review all sequential slides carefully.",
+    summary: chunks[chunks.length - 1]?.summary || lessonTitle,
+  };
+}
+
 function convertStudyBoardToPlan(
   lessonTitle: string,
   board: StudyBoardData
 ): SmartboardPlan {
   const steps = [
     {
-      title: "1. Core Concept",
+      title: "1. Core Idea & Prerequisites",
       formula: board.prerequisites.slice(0, 2).join(" · "),
       detail: board.big_idea,
       highlightLabel: "Core Concept",
+      diagramNodes: [
+        ...board.prerequisites.slice(0, 2),
+        ...board.sections.slice(0, 2).map((s) => s.heading),
+      ].slice(0, 4),
     },
-    ...board.sections.slice(0, 2).map((sec, idx) => ({
-      title: `${idx + 2}. ${sec.heading}`,
-      formula: "",
-      detail: sec.bullets.slice(0, 2).join(" • "),
-      highlightLabel: sec.heading,
-    })),
+    ...board.sections.map((sec, idx) => {
+      const flowNodes =
+        sec.visual?.type === "flow"
+          ? sec.visual.nodes
+          : sec.visual?.type === "timeline"
+          ? sec.visual.items.map((it) => it.label)
+          : sec.visual?.type === "table"
+          ? sec.visual.columns
+          : sec.bullets.slice(0, 3);
+      return {
+        title: `${idx + 2}. ${sec.heading}`,
+        formula: "",
+        detail: sec.bullets.slice(0, 3).join(" • "),
+        highlightLabel: sec.heading,
+        diagramNodes: flowNodes.slice(0, 4),
+      };
+    }),
     {
-      title: `${Math.min(4, board.sections.slice(0, 2).length + 2)}. Worked Example`,
+      title: `${board.sections.length + 2}. Worked Example`,
       formula: board.worked_example.answer,
-      detail: `${board.worked_example.problem} → ${board.worked_example.steps.slice(0, 2).join(" → ")}`,
+      detail: `${board.worked_example.problem} → ${board.worked_example.steps.slice(0, 3).join(" → ")}`,
       highlightLabel: "Worked Example",
+      diagramNodes: ["Problem", ...board.worked_example.steps.slice(0, 2), "Result"].slice(0, 4),
     },
-  ].slice(0, 4);
+    {
+      title: `${board.sections.length + 3}. Key Takeaways & Misconceptions`,
+      formula: board.misconceptions?.[0] ? `Myth vs Truth: ${board.misconceptions[0].truth}` : "",
+      detail: board.remember.slice(0, 3).join(" • "),
+      highlightLabel: "Summary",
+      diagramNodes: board.remember.slice(0, 4),
+    },
+  ];
 
   const firstFlow = board.sections.find((s) => s.visual?.type === "flow")?.visual as
     | { type: "flow"; nodes: string[] }
@@ -194,12 +271,12 @@ export default function SmartBoardPage() {
 
   const learnPlan = useMemo(() => {
     if (!activeLecture) return null;
-    if (activeChunk) {
-      return convertChunkToPlan(activeLecture.lessonTitle, activeChunk);
+    if (processedChunks.length > 0) {
+      return convertChunksToDeckPlan(activeLecture.lessonTitle, processedChunks);
     }
     if (!boardData?.studyBoard) return null;
     return convertStudyBoardToPlan(activeLecture.lessonTitle, boardData.studyBoard);
-  }, [boardData, activeLecture, activeChunk]);
+  }, [boardData, activeLecture, processedChunks]);
 
   const activeCanvasPlan =
     mode === "doubt"
