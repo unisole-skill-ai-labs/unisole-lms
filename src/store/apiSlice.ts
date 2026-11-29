@@ -1188,7 +1188,7 @@ export const apiSlice = createApi({
       query: () => "/api/lms/smartboard/lectures",
     }),
     getStudentSmartBoardLesson: builder.query<
-      { lessonId: string; lessonTitle: string; studyBoard: any; cached: boolean },
+      { lessonId: string; lessonTitle: string; studyBoard: any; shortNotes?: any; cached: boolean },
       { lessonId: string; language?: string }
     >({
       query: ({ lessonId, language }) =>

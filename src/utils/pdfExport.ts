@@ -97,8 +97,49 @@ export function renderPdfDocument<T>(
     }
     .pdf-header {
       border-bottom: 2px solid #0ea5e9;
-      padding-bottom: 10px;
+      padding-bottom: 12px;
       margin-bottom: 16px;
+    }
+    .pdf-brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      background: #0b1120;
+      border-radius: 8px;
+      color: #ffffff;
+    }
+    .pdf-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pdf-brand-logo {
+      height: 36px;
+      width: auto;
+      object-fit: contain;
+      border-radius: 4px;
+    }
+    .pdf-brand-name {
+      font-size: 13pt;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+    .pdf-brand-sub {
+      font-size: 7pt;
+      letter-spacing: 0.18em;
+      color: #93c5fd;
+      text-transform: uppercase;
+    }
+    .pdf-brand-tag {
+      font-size: 8.5pt;
+      font-weight: 600;
+      color: #cbd5e1;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
     }
     .pdf-course {
       font-size: 9.5pt;
@@ -227,6 +268,7 @@ registerPdfTemplate<QuizPdfPayload>("quiz", (payload) => {
 
   const bodyHtml = `
     <div class="pdf-header">
+      ${renderBrandBanner("Practice Quiz")}
       <div class="pdf-course">${escapeHtml(payload.courseTitle || "Unisole LMS")}</div>
       <div class="pdf-title">${escapeHtml(payload.lessonTitle || "Practice Quiz")}</div>
       <div class="pdf-meta">
@@ -271,7 +313,8 @@ registerPdfTemplate<ShortNotesPdfPayload>("short_notes", (payload) => {
 
   const bodyHtml = `
     <div class="pdf-header">
-      <div class="pdf-course">UNISOLE LMS &middot; ${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
+      ${renderBrandBanner("Short Notes")}
+      <div class="pdf-course">${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
       <div class="pdf-title">${escapeHtml(n.title || payload.lessonTitle)}</div>
       <div class="pdf-meta">Short Notes &middot; ${escapeHtml(dateStr)}</div>
     </div>
@@ -325,6 +368,12 @@ export interface AssignmentPdfPayload {
   assignment: {
     title: string;
     brief: string;
+    questions?: Array<{
+      id?: string;
+      question: string;
+      marks?: number;
+      hint?: string;
+    }>;
     learning_objectives: string[];
     deliverables: string[];
     steps: string[];
@@ -340,22 +389,64 @@ export interface AssignmentPdfPayload {
   };
 }
 
+function renderBrandBanner(docTypeLabel: string): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const logoUrl = `${origin}/unisole-brand-logo.png`;
+  return `
+    <div class="pdf-brand-row">
+      <div class="pdf-brand-left">
+        <img src="${escapeHtml(logoUrl)}" alt="Unisole" class="pdf-brand-logo" onerror="this.style.display='none'" />
+        <div>
+          <div class="pdf-brand-name">Unisole</div>
+          <div class="pdf-brand-sub">FLOWERS OF THE SKY</div>
+        </div>
+      </div>
+      <div class="pdf-brand-tag">${escapeHtml(docTypeLabel)}</div>
+    </div>
+  `;
+}
+
 registerPdfTemplate<AssignmentPdfPayload>("assignment", (payload) => {
   const filename = sanitizePdfFilename(payload.courseTitle, payload.lessonTitle, "assignment");
   const a = payload.assignment;
   const dateStr = new Date().toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
+  const questions = Array.isArray(a.questions) ? a.questions : [];
+  const totalMarks = questions.reduce((sum, q) => sum + Number(q.marks || 0), 0);
+
+  const questionsHtml =
+    questions.length > 0
+      ? `<div class="question-card" style="border-color:#0ea5e9; background:#f8fafc;">
+          <div class="question-title" style="font-size:11.5pt; color:#0f172a;">
+            Assignment Questions${totalMarks > 0 ? ` <span class="difficulty-badge">Total ${totalMarks} Marks</span>` : ""}
+          </div>
+          ${questions
+            .map(
+              (q, idx) => `
+              <div style="margin-top:10px; padding:10px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; page-break-inside:avoid;">
+                <div style="font-weight:700; color:#0f172a;">
+                  Q${idx + 1}. ${escapeHtml(q.question)}
+                  ${q.marks ? `<span class="difficulty-badge">${escapeHtml(q.marks)} Marks</span>` : ""}
+                </div>
+                ${q.hint ? `<div style="margin-top:4px; font-size:9pt; color:#475569;"><em>Hint: ${escapeHtml(q.hint)}</em></div>` : ""}
+              </div>`
+            )
+            .join("")}
+        </div>`
+      : "";
 
   const bodyHtml = `
     <div class="pdf-header">
-      <div class="pdf-course">UNISOLE LMS &middot; ${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
+      ${renderBrandBanner("Official Assignment Sheet")}
+      <div class="pdf-course">${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
       <div class="pdf-title">${escapeHtml(a.title || payload.lessonTitle)}</div>
-      <div class="pdf-meta">Assignment Sheet &middot; Est. ${escapeHtml(a.estimated_time_minutes)} mins &middot; ${escapeHtml(dateStr)}</div>
+      <div class="pdf-meta">Est. ${escapeHtml(a.estimated_time_minutes)} mins &middot; ${escapeHtml(dateStr)}</div>
     </div>
     <div class="question-card">
       <div class="question-title">Brief</div>
       <div>${escapeHtml(a.brief)}</div>
       <p style="margin-top:8px;"><strong>Submission Format:</strong> ${escapeHtml(a.submission_format)}</p>
     </div>
+    ${questionsHtml}
     <div class="question-card">
       <div class="question-title">Learning Objectives</div>
       <ul>${a.learning_objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
@@ -458,7 +549,8 @@ registerPdfTemplate<StudyBoardPdfPayload>("study_board", (payload) => {
 
   const bodyHtml = `
     <div class="pdf-header">
-      <div class="pdf-course">UNISOLE LMS &middot; ${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
+      ${renderBrandBanner("SmartBoard Study Notes")}
+      <div class="pdf-course">${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
       <div class="pdf-title">${escapeHtml(payload.lessonTitle)} &mdash; Study Board</div>
       <div class="pdf-meta">Visual Study Board &middot; ${escapeHtml(dateStr)}</div>
     </div>

@@ -172,7 +172,10 @@ export default function SmartBoardPage() {
               Unable to load SmartBoard for this lecture right now.
             </div>
           ) : (
-            <StudyBoardRenderer board={boardData.studyBoard} />
+            <StudyBoardRenderer
+              board={boardData.studyBoard}
+              shortNotes={boardData.shortNotes}
+            />
           )}
         </div>
       )}
