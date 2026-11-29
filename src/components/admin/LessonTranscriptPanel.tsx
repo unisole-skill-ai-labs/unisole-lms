@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { FileText, Upload, History, CheckCircle2, AlertCircle } from "lucide-react";
 import {
   useGetLessonTranscriptQuery,
@@ -25,6 +25,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
   const [showVersions, setShowVersions] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const { data: activeData, isLoading } = useGetLessonTranscriptQuery(lessonId, {
     skip: !isLessonSaved,
@@ -59,6 +60,9 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
       const res: any = await uploadFile({ lessonId, formData }).unwrap();
       const t = res?.transcript;
       setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
       setStatusMsg(
         t?.deduplicated
           ? `Transcript unchanged (already active at v${t.version}).`
@@ -215,6 +219,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
       {mode === "file" ? (
         <form onSubmit={handleFileUpload} className="flex flex-wrap items-center gap-2">
           <input
+            ref={fileInputRef}
             data-testid="transcript-file-input"
             type="file"
             accept=".txt,.srt,.vtt"
