@@ -21,6 +21,7 @@ import {
   Lock,
 } from "lucide-react";
 import { formatIstDisplay } from "../utils/timezone";
+import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
 import {
   allowDevCurriculumFallback,
   filterVisibleModules,
@@ -887,6 +888,11 @@ export default function DashboardPage() {
               )}
             </div>
           )}
+        </section>
+
+        {/* Live Class Attendance Analytics */}
+        <section className="mt-6">
+          <AttendanceChartsCard compact />
         </section>
       </div>
     </div>

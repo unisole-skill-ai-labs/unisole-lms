@@ -959,6 +959,12 @@ export const apiSlice = createApi({
         method: "POST",
       }),
     }),
+    getMyAttendance: builder.query({
+      query: (pathwayId?: string) =>
+        pathwayId
+          ? `/api/lms/attendance?pathway=${encodeURIComponent(pathwayId)}`
+          : `/api/lms/attendance`,
+    }),
   }),
 });
 
@@ -1055,4 +1061,5 @@ export const {
   useSwitchLessonVideoToLinkMutation,
   useReplaceLessonVideoMutation,
   useGetLessonVideoAccessMutation,
+  useGetMyAttendanceQuery,
 } = apiSlice;

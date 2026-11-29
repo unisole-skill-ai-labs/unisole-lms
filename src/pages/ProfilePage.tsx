@@ -18,6 +18,7 @@ import {
   useGetStudentProgressQuery,
 } from "../store/apiSlice";
 import Button from "../components/ui/Button";
+import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
 
 function EnrolledCourseRow({ item }: { item: any }) {
   const pathway = item.pathway || item;
@@ -285,6 +286,9 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {/* Live Class Attendance Analytics */}
+      <AttendanceChartsCard />
 
       {/* Edit Field Modal */}
       {activeModal && activeModal !== "resetPassword" && (
