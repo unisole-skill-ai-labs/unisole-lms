@@ -111,330 +111,419 @@ function safeCreateShape(editor: Editor, shape: any) {
   }
 }
 
+const PALETTE: Array<"blue" | "violet" | "green" | "orange" | "light-blue" | "red"> = [
+  "blue",
+  "violet",
+  "green",
+  "orange",
+  "light-blue",
+  "red",
+];
+
+function estimateTextHeight(text: string, charsPerLine = 58, lineHeight = 24): number {
+  const paragraphs = text.split("\n");
+  let totalLines = 0;
+  for (const p of paragraphs) {
+    totalLines += Math.max(1, Math.ceil(p.length / charsPerLine));
+  }
+  return totalLines * lineHeight;
+}
+
 function renderPlanToTldraw(
   editor: Editor,
   plan: SmartboardPlan,
   visibleSteps: number,
   showAll: boolean
 ) {
-  const existing = editor.getCurrentPageShapeIds();
-  if (existing.size > 0) {
-    editor.deleteShapes(Array.from(existing));
-  }
-
   const activeCount = showAll ? plan.steps.length : Math.max(1, visibleSteps);
 
-  // ─── LEFT ZONE: Visual Diagram Board (x: 40..530) ───────────────────────────
-  safeCreateShape(editor, {
-    id: makeShapeId("diag_frame"),
-    type: "geo",
-    x: 40,
-    y: 40,
-    props: {
-      geo: "rectangle",
-      w: 500,
-      h: 520,
-      color: "light-blue",
-      fill: "semi",
-      dash: "solid",
-    },
-  });
+  editor.run(() => {
+    const existing = editor.getCurrentPageShapeIds();
+    if (existing.size > 0) {
+      editor.deleteShapes(Array.from(existing));
+    }
 
-  safeCreateShape(editor, {
-    id: makeShapeId("diag_title"),
-    type: "text",
-    x: 64,
-    y: 58,
-    props: {
-      richText: toRichText(cleanLatexForCanvas(`Diagram: ${plan.diagram.title || plan.title}`)),
-      color: "blue",
-      size: "m",
-      w: 450,
-      autoSize: false,
-    },
-  });
-
-  const nodes = (plan.diagram.nodes?.length ? plan.diagram.nodes : plan.steps.map((s) => s.title)).slice(0, 6);
-  const dType = plan.diagram.type || "concept_map";
-
-  if (dType === "coulomb" || dType === "dipole") {
-    // Two charges + force/field vector arrow
+    // ─── LEFT ZONE: Colorful Visual Diagram Board (x: 40..540) ─────────────────
     safeCreateShape(editor, {
-      id: makeShapeId("q1"),
+      id: makeShapeId("diag_frame"),
       type: "geo",
-      x: 110,
-      y: 230,
+      x: 40,
+      y: 40,
       props: {
-        geo: "ellipse",
-        w: 72,
-        h: 72,
-        color: "red",
-        fill: "solid",
-        richText: toRichText("+q₁"),
+        geo: "rectangle",
+        w: 500,
+        h: 540,
+        color: "light-blue",
+        fill: "none",
+        dash: "solid",
       },
     });
+
     safeCreateShape(editor, {
-      id: makeShapeId("q2"),
-      type: "geo",
-      x: 380,
-      y: 230,
+      id: makeShapeId("diag_title"),
+      type: "text",
+      x: 64,
+      y: 56,
       props: {
-        geo: "ellipse",
-        w: 72,
-        h: 72,
-        color: dType === "dipole" ? "blue" : "red",
-        fill: "solid",
-        richText: toRichText(dType === "dipole" ? "-q₂" : "+q₂"),
-      },
-    });
-    safeCreateShape(editor, {
-      id: makeShapeId("vec_r"),
-      type: "arrow",
-      x: 190,
-      y: 266,
-      props: {
-        start: { x: 0, y: 0 },
-        end: { x: 180, y: 0 },
+        richText: toRichText(cleanLatexForCanvas(`Diagram: ${plan.diagram.title || plan.title}`)),
         color: "blue",
-        richText: toRichText("r / F⃗₁₂"),
+        size: "m",
+        w: 450,
+        autoSize: false,
       },
     });
-  } else if (dType === "capacitor") {
-    // Parallel plates + E-field arrows
-    safeCreateShape(editor, {
-      id: makeShapeId("plate_l"),
-      type: "geo",
-      x: 150,
-      y: 160,
-      props: { geo: "rectangle", w: 22, h: 240, color: "red", fill: "solid" },
-    });
-    safeCreateShape(editor, {
-      id: makeShapeId("plate_r"),
-      type: "geo",
-      x: 400,
-      y: 160,
-      props: { geo: "rectangle", w: 22, h: 240, color: "blue", fill: "solid" },
-    });
-    [200, 270, 340].forEach((ay, i) => {
+
+    const nodes = (
+      plan.diagram.nodes?.length ? plan.diagram.nodes : plan.steps.map((s) => s.title)
+    ).slice(0, 6);
+    const dType = plan.diagram.type || "concept_map";
+
+    if (dType === "coulomb" || dType === "dipole") {
       safeCreateShape(editor, {
-        id: makeShapeId(`efield_${i}`),
+        id: makeShapeId("q1"),
+        type: "geo",
+        x: 110,
+        y: 230,
+        props: {
+          geo: "ellipse",
+          w: 76,
+          h: 76,
+          color: "red",
+          fill: "semi",
+          richText: toRichText("+q₁"),
+        },
+      });
+      safeCreateShape(editor, {
+        id: makeShapeId("q2"),
+        type: "geo",
+        x: 380,
+        y: 230,
+        props: {
+          geo: "ellipse",
+          w: 76,
+          h: 76,
+          color: dType === "dipole" ? "blue" : "red",
+          fill: "semi",
+          richText: toRichText(dType === "dipole" ? "-q₂" : "+q₂"),
+        },
+      });
+      safeCreateShape(editor, {
+        id: makeShapeId("vec_r"),
         type: "arrow",
-        x: 185,
-        y: ay,
+        x: 192,
+        y: 268,
         props: {
           start: { x: 0, y: 0 },
-          end: { x: 205, y: 0 },
-          color: "violet",
-          richText: toRichText(i === 1 ? "E⃗ = σ/ε₀" : ""),
+          end: { x: 180, y: 0 },
+          color: "blue",
+          richText: toRichText("r / F⃗₁₂"),
         },
       });
-    });
-  } else if (dType === "rlc") {
-    // R - L - C series loop
-    const labels = ["R (Resistor)", "L (Inductor)", "C (Capacitor)"];
-    labels.forEach((lbl, i) => {
+    } else if (dType === "capacitor") {
       safeCreateShape(editor, {
-        id: makeShapeId(`rlc_${i}`),
+        id: makeShapeId("plate_l"),
         type: "geo",
-        x: 75 + i * 150,
-        y: 210,
-        props: {
-          geo: "rectangle",
-          w: 120,
-          h: 64,
-          color: i < activeCount ? "blue" : "grey",
-          fill: "semi",
-          richText: toRichText(lbl),
-        },
+        x: 150,
+        y: 160,
+        props: { geo: "rectangle", w: 22, h: 240, color: "red", fill: "solid" },
       });
-    });
-    safeCreateShape(editor, {
-      id: makeShapeId("rlc_ac"),
-      type: "geo",
-      x: 220,
-      y: 360,
-      props: {
-        geo: "ellipse",
-        w: 130,
-        h: 70,
-        color: "violet",
-        fill: "semi",
-        richText: toRichText("V = V₀ sin(ωt)"),
-      },
-    });
-  } else {
-    // Domain-structured Concept / Process Flow (progressively highlighted)
-    nodes.forEach((nodeLabel, idx) => {
-      const isHighlighted = idx < activeCount;
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const nx = 70 + col * 230;
-      const ny = 125 + row * 130;
-
       safeCreateShape(editor, {
-        id: makeShapeId(`node_${idx}`),
+        id: makeShapeId("plate_r"),
         type: "geo",
-        x: nx,
-        y: ny,
-        props: {
-          geo: "rectangle",
-          w: 205,
-          h: 82,
-          color: isHighlighted ? "blue" : "grey",
-          fill: isHighlighted ? "semi" : "none",
-          richText: toRichText(cleanLatexForCanvas(nodeLabel)),
-        },
+        x: 400,
+        y: 160,
+        props: { geo: "rectangle", w: 22, h: 240, color: "blue", fill: "solid" },
       });
-
-      if (idx > 0) {
-        const prevCol = (idx - 1) % 2;
-        const prevRow = Math.floor((idx - 1) / 2);
-        const px = 70 + prevCol * 230 + 102;
-        const py = 125 + prevRow * 130 + 41;
+      [200, 270, 340].forEach((ay, i) => {
         safeCreateShape(editor, {
-          id: makeShapeId(`edge_${idx}`),
+          id: makeShapeId(`efield_${i}`),
           type: "arrow",
-          x: px,
-          y: py,
+          x: 185,
+          y: ay,
           props: {
             start: { x: 0, y: 0 },
-            end: { x: nx + 102 - px, y: ny + 41 - py },
-            color: isHighlighted ? "blue" : "grey",
+            end: { x: 205, y: 0 },
+            color: "violet",
+            richText: toRichText(i === 1 ? "E⃗ = σ/ε₀" : ""),
           },
         });
-      }
-    });
-  }
+      });
+    } else if (dType === "rlc") {
+      const labels = ["R (Resistor)", "L (Inductor)", "C (Capacitor)"];
+      const rlcColors: Array<"blue" | "violet" | "green"> = ["blue", "violet", "green"];
+      labels.forEach((lbl, i) => {
+        safeCreateShape(editor, {
+          id: makeShapeId(`rlc_${i}`),
+          type: "geo",
+          x: 75 + i * 150,
+          y: 210,
+          props: {
+            geo: "rectangle",
+            w: 124,
+            h: 68,
+            color: i < activeCount ? rlcColors[i] : "grey",
+            fill: "semi",
+            richText: toRichText(lbl),
+          },
+        });
+      });
+      safeCreateShape(editor, {
+        id: makeShapeId("rlc_ac"),
+        type: "geo",
+        x: 220,
+        y: 360,
+        props: {
+          geo: "ellipse",
+          w: 140,
+          h: 72,
+          color: "orange",
+          fill: "semi",
+          richText: toRichText("V = V₀ sin(ωt)"),
+        },
+      });
+    } else {
+      // Colorful 2-column flow with edge-to-edge arrows (never crossing text!)
+      const boxW = 200;
+      const boxH = 84;
+      nodes.forEach((nodeLabel, idx) => {
+        const isHighlighted = idx < activeCount;
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const nx = 68 + col * 240;
+        const ny = 120 + row * 135;
+        const nodeColor = isHighlighted ? PALETTE[idx % PALETTE.length] : "grey";
 
-  // ─── RIGHT ZONE: Step-by-Step Pedagogical Cards (x: 580..1160) ─────────────
-  let curY = 40;
+        safeCreateShape(editor, {
+          id: makeShapeId(`node_${idx}`),
+          type: "geo",
+          x: nx,
+          y: ny,
+          props: {
+            geo: "rectangle",
+            w: boxW,
+            h: boxH,
+            color: nodeColor,
+            fill: isHighlighted ? "semi" : "none",
+            richText: toRichText(cleanLatexForCanvas(nodeLabel)),
+          },
+        });
 
-  // Header Card
-  safeCreateShape(editor, {
-    id: makeShapeId("hdr_box"),
-    type: "geo",
-    x: 580,
-    y: curY,
-    props: {
-      geo: "rectangle",
-      w: 580,
-      h: 108,
-      color: "blue",
-      fill: "semi",
-    },
-  });
-  safeCreateShape(editor, {
-    id: makeShapeId("hdr_txt"),
-    type: "text",
-    x: 600,
-    y: curY + 14,
-    props: {
-      richText: toRichText(
-        cleanLatexForCanvas(
-          `${plan.title}\n${plan.whyItMatters || plan.summary || ""}`
-        )
-      ),
-      color: "black",
-      size: "s",
-      w: 540,
-      autoSize: false,
-    },
-  });
-  curY += 128;
+        if (idx > 0) {
+          const prevCol = (idx - 1) % 2;
+          const prevRow = Math.floor((idx - 1) / 2);
+          const px = 68 + prevCol * 240;
+          const py = 120 + prevRow * 135;
 
-  // Progressive Step Cards
-  let activeShapeId: any = null;
-  for (let i = 0; i < Math.min(activeCount, plan.steps.length); i++) {
-    const st = plan.steps[i];
-    const isCurrent = i === activeCount - 1 && !showAll;
-    const body = [
-      st.title,
-      st.formula ? `Formula: ${st.formula}` : "",
-      st.detail,
-    ]
-      .filter(Boolean)
-      .join("\n");
+          if (prevRow === row) {
+            // Left box -> Right box on same row (edge to edge)
+            safeCreateShape(editor, {
+              id: makeShapeId(`edge_${idx}`),
+              type: "arrow",
+              x: px + boxW + 4,
+              y: py + boxH / 2,
+              props: {
+                start: { x: 0, y: 0 },
+                end: { x: nx - (px + boxW) - 8, y: 0 },
+                color: isHighlighted ? nodeColor : "grey",
+              },
+            });
+          } else {
+            // Bottom of previous row -> Top of next row
+            safeCreateShape(editor, {
+              id: makeShapeId(`edge_${idx}`),
+              type: "arrow",
+              x: px + boxW / 2,
+              y: py + boxH + 4,
+              props: {
+                start: { x: 0, y: 0 },
+                end: { x: nx + boxW / 2 - (px + boxW / 2), y: ny - (py + boxH) - 8 },
+                color: isHighlighted ? nodeColor : "grey",
+              },
+            });
+          }
+        }
+      });
+    }
 
-    const boxId = makeShapeId(`step_box_${i}`);
-    if (isCurrent) activeShapeId = boxId;
+    // ─── RIGHT ZONE: Colorful Step-by-Step Pedagogical Cards (x: 580..1180) ───
+    let curY = 40;
+    const cardW = 600;
+    const textW = 560;
+
+    // Header Card (Violet)
+    const hdrTitle = cleanLatexForCanvas(plan.title);
+    const hdrSub = cleanLatexForCanvas(plan.whyItMatters || plan.summary || "");
+    const hdrTextH =
+      estimateTextHeight(hdrTitle, 46, 28) +
+      (hdrSub ? estimateTextHeight(hdrSub, 60, 22) + 8 : 0);
+    const hdrH = Math.max(100, hdrTextH + 34);
 
     safeCreateShape(editor, {
-      id: boxId,
+      id: makeShapeId("hdr_box"),
       type: "geo",
       x: 580,
       y: curY,
       props: {
         geo: "rectangle",
-        w: 580,
-        h: 136,
-        color: isCurrent ? "blue" : "grey",
-        fill: isCurrent ? "semi" : "none",
-      },
-    });
-    safeCreateShape(editor, {
-      id: makeShapeId(`step_txt_${i}`),
-      type: "text",
-      x: 600,
-      y: curY + 14,
-      props: {
-        richText: toRichText(cleanLatexForCanvas(body)),
-        color: "black",
-        size: "s",
-        w: 540,
-        autoSize: false,
-      },
-    });
-    curY += 154;
-  }
-
-  // Pro Tip / Common Mistake Callout when all steps are revealed
-  if ((activeCount >= plan.steps.length || showAll) && plan.tip) {
-    safeCreateShape(editor, {
-      id: makeShapeId("tip_box"),
-      type: "geo",
-      x: 580,
-      y: curY,
-      props: {
-        geo: "rectangle",
-        w: 580,
-        h: 92,
-        color: "yellow",
+        w: cardW,
+        h: hdrH,
+        color: "violet",
         fill: "semi",
       },
     });
     safeCreateShape(editor, {
-      id: makeShapeId("tip_txt"),
+      id: makeShapeId("hdr_title"),
       type: "text",
       x: 600,
       y: curY + 14,
       props: {
-        richText: toRichText(cleanLatexForCanvas(`Pro Tip / Watch Out: ${plan.tip}`)),
-        color: "black",
-        size: "s",
-        w: 540,
+        richText: toRichText(hdrTitle),
+        color: "violet",
+        size: "m",
+        w: textW,
         autoSize: false,
       },
     });
-  }
+    if (hdrSub) {
+      safeCreateShape(editor, {
+        id: makeShapeId("hdr_sub"),
+        type: "text",
+        x: 600,
+        y: curY + 14 + estimateTextHeight(hdrTitle, 46, 28) + 4,
+        props: {
+          richText: toRichText(hdrSub),
+          color: "black",
+          size: "s",
+          w: textW,
+          autoSize: false,
+        },
+      });
+    }
+    curY += hdrH + 18;
 
-  // Guarded zoomToFit
-  requestAnimationFrame(() => {
+    // Progressive Step Cards (Dynamic height + vibrant per-step colors!)
+    for (let i = 0; i < Math.min(activeCount, plan.steps.length); i++) {
+      const st = plan.steps[i];
+      const isCurrent = i === activeCount - 1 && !showAll;
+      const stepColor = PALETTE[i % PALETTE.length];
+
+      const titleTxt = cleanLatexForCanvas(st.title);
+      const formulaTxt = st.formula ? cleanLatexForCanvas(`Formula: ${st.formula}`) : "";
+      const detailTxt = cleanLatexForCanvas(st.detail);
+
+      const titleH = estimateTextHeight(titleTxt, 52, 24);
+      const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 56, 22) + 6 : 0;
+      const detailH = estimateTextHeight(detailTxt, 62, 22) + 6;
+      const boxH = Math.max(115, titleH + formulaH + detailH + 36);
+
+      safeCreateShape(editor, {
+        id: makeShapeId(`step_box_${i}`),
+        type: "geo",
+        x: 580,
+        y: curY,
+        props: {
+          geo: "rectangle",
+          w: cardW,
+          h: boxH,
+          color: stepColor,
+          fill: isCurrent ? "semi" : "none",
+        },
+      });
+
+      safeCreateShape(editor, {
+        id: makeShapeId(`step_title_${i}`),
+        type: "text",
+        x: 600,
+        y: curY + 12,
+        props: {
+          richText: toRichText(titleTxt),
+          color: stepColor,
+          size: "s",
+          w: textW,
+          autoSize: false,
+        },
+      });
+
+      let innerY = curY + 12 + titleH + 6;
+      if (formulaTxt) {
+        safeCreateShape(editor, {
+          id: makeShapeId(`step_formula_${i}`),
+          type: "text",
+          x: 600,
+          y: innerY,
+          props: {
+            richText: toRichText(formulaTxt),
+            color: "red",
+            size: "s",
+            w: textW,
+            autoSize: false,
+          },
+        });
+        innerY += formulaH;
+      }
+
+      safeCreateShape(editor, {
+        id: makeShapeId(`step_detail_${i}`),
+        type: "text",
+        x: 600,
+        y: innerY,
+        props: {
+          richText: toRichText(detailTxt),
+          color: "black",
+          size: "s",
+          w: textW,
+          autoSize: false,
+        },
+      });
+
+      curY += boxH + 16;
+    }
+
+    // Pro Tip / Common Mistake Callout (Yellow/Orange)
+    if ((activeCount >= plan.steps.length || showAll) && plan.tip) {
+      const tipTxt = cleanLatexForCanvas(`Pro Tip / Watch Out: ${plan.tip}`);
+      const tipH = Math.max(88, estimateTextHeight(tipTxt, 60, 22) + 32);
+
+      safeCreateShape(editor, {
+        id: makeShapeId("tip_box"),
+        type: "geo",
+        x: 580,
+        y: curY,
+        props: {
+          geo: "rectangle",
+          w: cardW,
+          h: tipH,
+          color: "yellow",
+          fill: "semi",
+        },
+      });
+      safeCreateShape(editor, {
+        id: makeShapeId("tip_txt"),
+        type: "text",
+        x: 600,
+        y: curY + 14,
+        props: {
+          richText: toRichText(tipTxt),
+          color: "orange",
+          size: "s",
+          w: textW,
+          autoSize: false,
+        },
+      });
+    }
+  });
+
+  // Fit all shapes cleanly in the viewport without overriding camera x/y
+  setTimeout(() => {
     try {
       const ids = editor.getCurrentPageShapeIds();
       if (ids.size > 0) {
-        editor.zoomToFit({ animation: { duration: 250 } });
-        const cam = editor.getCamera();
-        if (cam.z < 0.35) {
-          editor.setCamera({ x: cam.x, y: cam.y, z: 0.5 });
-        }
-      }
-      if (activeShapeId) {
-        editor.select(activeShapeId);
+        editor.zoomToFit({ animation: { duration: 180 } });
       }
     } catch {
       // ignore camera error
     }
-  });
+  }, 40);
 }
 
 const Html5FallbackCanvas: React.FC<{
@@ -544,7 +633,7 @@ export const TldrawSmartboardCanvas = forwardRef<
   useEffect(() => {
     setVisibleSteps(1);
     setShowAll(false);
-  }, [plan]);
+  }, [plan.title]);
 
   useEffect(() => {
     if (editorRef.current && !useFallback) {
@@ -783,3 +872,4 @@ export const TldrawSmartboardCanvas = forwardRef<
 });
 
 TldrawSmartboardCanvas.displayName = "TldrawSmartboardCanvas";
+
