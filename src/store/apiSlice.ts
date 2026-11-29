@@ -1152,6 +1152,12 @@ export const apiSlice = createApi({
     >({
       query: (lessonId: string) => `/api/lms/lessons/${lessonId}/study-aids`,
     }),
+    getMyAttendance: builder.query({
+      query: (pathwayId?: string) =>
+        pathwayId
+          ? `/api/lms/attendance?pathway=${encodeURIComponent(pathwayId)}`
+          : `/api/lms/attendance`,
+    }),
   }),
 });
 
@@ -1264,4 +1270,5 @@ export const {
   useUnpublishLessonAiStudyToolMutation,
   useDeleteLessonAiStudyToolMutation,
   useGetStudentLessonStudyAidsQuery,
+  useGetMyAttendanceQuery,
 } = apiSlice;
