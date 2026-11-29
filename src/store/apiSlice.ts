@@ -822,6 +822,53 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["AdminStudents", "Cohort", "AdminCourses"],
     }),
+    getAuthMethods: builder.query<{ otpEnabled: boolean; passwordLoginEnabled: boolean }, void>({
+      query: () => "/api/auth/methods",
+    }),
+    passwordLogin: builder.mutation({
+      query: (body: { phone: string; password: string }) => ({
+        url: "/api/auth/password-login",
+        method: "POST",
+        body,
+      }),
+    }),
+    changePassword: builder.mutation({
+      query: ({ token, ...body }: { currentPassword?: string; newPassword: string; token?: string }) => ({
+        url: "/api/auth/change-password",
+        method: "POST",
+        body,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      }),
+    }),
+    setStudentTempPassword: builder.mutation({
+      query: (studentId: string) => ({
+        url: `/api/admin/students/${studentId}/password`,
+        method: "POST",
+      }),
+      invalidatesTags: ["AdminStudents"],
+    }),
+    bulkSetStudentTempPasswords: builder.mutation({
+      query: (body: { studentIds: string[]; activeEnrolledOnly?: boolean }) => ({
+        url: `/api/admin/students/bulk-password`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["AdminStudents"],
+    }),
+    clearStudentPassword: builder.mutation({
+      query: (studentId: string) => ({
+        url: `/api/admin/students/${studentId}/password`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["AdminStudents"],
+    }),
+    unlockStudentAccount: builder.mutation({
+      query: (studentId: string) => ({
+        url: `/api/admin/students/${studentId}/unlock`,
+        method: "POST",
+      }),
+      invalidatesTags: ["AdminStudents"],
+    }),
 
     // Course Assignments Studio (Practice vs Test)
     getCourseAssignments: builder.query({
@@ -1381,4 +1428,11 @@ export const {
   useGetAdminAttendanceSessionDetailQuery,
   useSaveAdminAttendanceSessionMutation,
   useDeleteAdminAttendanceSessionMutation,
+  useGetAuthMethodsQuery,
+  usePasswordLoginMutation,
+  useChangePasswordMutation,
+  useSetStudentTempPasswordMutation,
+  useBulkSetStudentTempPasswordsMutation,
+  useClearStudentPasswordMutation,
+  useUnlockStudentAccountMutation,
 } = apiSlice;
