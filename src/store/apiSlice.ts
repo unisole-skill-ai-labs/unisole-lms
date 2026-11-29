@@ -80,6 +80,8 @@ export const apiSlice = createApi({
     "Cohort",
     "CalendarEvents",
     "DashboardSummary",
+    "LessonTranscript",
+    "LessonAiGeneration",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -959,6 +961,118 @@ export const apiSlice = createApi({
         method: "POST",
       }),
     }),
+    // ─── AI Transcript & Quiz Generation (Phase 1 & 2) ──────────────────────────
+    getAdminAiStatus: builder.query<
+      {
+        enabled: boolean;
+        provider: string | null;
+        quizLimits: { minCount: number; maxCount: number; defaultCount: number; maxTranscriptBytes: number };
+      },
+      void
+    >({
+      query: () => "/api/admin/ai/status",
+    }),
+    getLessonTranscript: builder.query({
+      query: (lessonId: string) => `/api/admin/lessons/${lessonId}/transcript`,
+      providesTags: (_res, _err, lessonId) => [{ type: "LessonTranscript", id: lessonId }],
+    }),
+    getLessonTranscriptVersions: builder.query({
+      query: (lessonId: string) => `/api/admin/lessons/${lessonId}/transcript/versions`,
+      providesTags: (_res, _err, lessonId) => [{ type: "LessonTranscript", id: lessonId }],
+    }),
+    uploadLessonTranscriptFile: builder.mutation({
+      query: ({ lessonId, formData }: { lessonId: string; formData: FormData }) => ({
+        url: `/api/admin/lessons/${lessonId}/transcript`,
+        method: "POST",
+        body: formData,
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonTranscript", id: lessonId }],
+    }),
+    uploadLessonTranscriptText: builder.mutation({
+      query: ({
+        lessonId,
+        text,
+        language,
+        sourceFormat,
+      }: {
+        lessonId: string;
+        text: string;
+        language?: string;
+        sourceFormat?: string;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/transcript`,
+        method: "POST",
+        body: { text, language, sourceFormat },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonTranscript", id: lessonId }],
+    }),
+    generateLessonAiQuiz: builder.mutation({
+      query: ({
+        lessonId,
+        count,
+        difficulty,
+        language,
+      }: {
+        lessonId: string;
+        count: number;
+        difficulty: string;
+        language?: string;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generate`,
+        method: "POST",
+        body: { generationType: "QUIZ", count, difficulty, language },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    getLessonAiGenerations: builder.query({
+      query: (lessonId: string) => `/api/admin/lessons/${lessonId}/ai/generations`,
+      providesTags: (_res, _err, lessonId) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    getLessonAiGenerationById: builder.query({
+      query: ({ lessonId, genId }: { lessonId: string; genId: string }) =>
+        `/api/admin/lessons/${lessonId}/ai/generations/${genId}`,
+      providesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    patchLessonAiGeneration: builder.mutation({
+      query: ({
+        lessonId,
+        genId,
+        questions,
+      }: {
+        lessonId: string;
+        genId: string;
+        questions: unknown[];
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}`,
+        method: "PATCH",
+        body: { questions },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    publishLessonAiQuiz: builder.mutation({
+      query: ({
+        lessonId,
+        genId,
+        questionIds,
+        title,
+        passingScorePercent,
+      }: {
+        lessonId: string;
+        genId: string;
+        questionIds: string[];
+        title?: string;
+        passingScorePercent?: number;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}/publish`,
+        method: "POST",
+        body: { questionIds, title, passingScorePercent },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [
+        { type: "LessonAiGeneration", id: lessonId },
+        "AdminLessons",
+        "AdminModules",
+      ],
+    }),
   }),
 });
 
@@ -1055,4 +1169,14 @@ export const {
   useSwitchLessonVideoToLinkMutation,
   useReplaceLessonVideoMutation,
   useGetLessonVideoAccessMutation,
+  useGetAdminAiStatusQuery,
+  useGetLessonTranscriptQuery,
+  useGetLessonTranscriptVersionsQuery,
+  useUploadLessonTranscriptFileMutation,
+  useUploadLessonTranscriptTextMutation,
+  useGenerateLessonAiQuizMutation,
+  useGetLessonAiGenerationsQuery,
+  useGetLessonAiGenerationByIdQuery,
+  usePatchLessonAiGenerationMutation,
+  usePublishLessonAiQuizMutation,
 } = apiSlice;
