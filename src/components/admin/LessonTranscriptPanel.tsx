@@ -20,6 +20,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
 }) => {
   const [mode, setMode] = useState<"file" | "paste">("file");
   const [language, setLanguage] = useState("en");
+  const [pasteFormat, setPasteFormat] = useState<"TXT" | "MD">("TXT");
   const [pastedText, setPastedText] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [showVersions, setShowVersions] = useState(false);
@@ -49,7 +50,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
     setErrorMsg(null);
     setStatusMsg(null);
     if (!selectedFile) {
-      setErrorMsg("Please choose a .txt, .srt, or .vtt file.");
+      setErrorMsg("Please choose a .txt, .srt, .vtt, or .md file.");
       return;
     }
     const formData = new FormData();
@@ -87,7 +88,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
         lessonId,
         text: pastedText,
         language,
-        sourceFormat: "TXT",
+        sourceFormat: pasteFormat,
       }).unwrap();
       const t = res?.transcript;
       setPastedText("");
@@ -177,7 +178,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
         </div>
       ) : (
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          No transcript uploaded yet. Upload a `.txt`, `.srt`, or `.vtt` file or paste transcript text below.
+          No transcript uploaded yet. Upload a .txt, .srt, .vtt, or .md file or paste transcript text below.
         </p>
       )}
 
@@ -222,7 +223,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
             ref={fileInputRef}
             data-testid="transcript-file-input"
             type="file"
-            accept=".txt,.srt,.vtt"
+            accept=".txt,.srt,.vtt,.md"
             onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
             className="text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100"
           />
@@ -238,6 +239,21 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
         </form>
       ) : (
         <form onSubmit={handleTextUpload} className="space-y-2">
+          <div className="flex items-center gap-2">
+            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+              Format:
+            </label>
+            <select
+              aria-label="Paste format"
+              data-testid="transcript-paste-format"
+              value={pasteFormat}
+              onChange={(e) => setPasteFormat(e.target.value as "TXT" | "MD")}
+              className="px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100"
+            >
+              <option value="TXT">Plain Text (TXT)</option>
+              <option value="MD">Markdown (MD)</option>
+            </select>
+          </div>
           <textarea
             data-testid="transcript-paste-input"
             rows={4}
