@@ -22,6 +22,9 @@ import {
 } from "lucide-react";
 import { cleanLatexForCanvas } from "../../utils/canvasLatex";
 
+const TLDRAW_LICENSE_KEY =
+  "tldraw-2027-02-08/WyJVUTc3RFF3ViIsWyIqIl0sMTYsIjIwMjctMDItMDgiXQ.W95pPYmfqD1hlaYOY7dQoVq/E5phnss0Q1a46kpkTrDjMH4qMeJZxCqJ8NLpIvyGlqoIWQNZUaPL9I1h/sKzKA";
+
 export interface SmartboardStepItem {
   title: string;
   formula?: string;
@@ -857,8 +860,15 @@ export const TldrawSmartboardCanvas = forwardRef<
         <TldrawErrorBoundary onFallback={() => setUseFallback(true)}>
           <div className="w-full h-full tldraw__editor">
             <Tldraw
+              licenseKey={TLDRAW_LICENSE_KEY}
               hideUi
+              autoFocus={false}
               onMount={(editor) => {
+                try {
+                  editor.user.updateUserPreferences({ colorScheme: "light" });
+                } catch {
+                  // ignore
+                }
                 editorRef.current = editor;
                 setMounted(true);
                 renderPlanToTldraw(editor, plan, visibleSteps, showAll);
