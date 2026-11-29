@@ -50,6 +50,7 @@ export default function Header() {
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },
     { name: "Courses", path: "/enrolled", icon: BookOpen, authRequired: true },
+    { name: "SmartBoard", path: "/smartboard", icon: Sparkles, authRequired: true },
   ];
 
   // Close dropdown on click outside

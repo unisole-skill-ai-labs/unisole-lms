@@ -1153,6 +1153,47 @@ export const apiSlice = createApi({
     >({
       query: (lessonId: string) => `/api/lms/lessons/${lessonId}/study-aids`,
     }),
+    refineLessonAiStudyDraft: builder.mutation({
+      query: ({
+        lessonId,
+        genId,
+        instruction,
+      }: {
+        lessonId: string;
+        genId: string;
+        instruction: string;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}/refine`,
+        method: "POST",
+        body: { instruction },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    getStudentSmartBoardLectures: builder.query<
+      {
+        lectures: Array<{
+          lessonId: string;
+          lessonTitle: string;
+          courseId: string;
+          courseTitle: string;
+          moduleId: string;
+          moduleTitle: string;
+          language: string;
+          wordCount: number;
+          hasCachedBoard: boolean;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/smartboard/lectures",
+    }),
+    getStudentSmartBoardLesson: builder.query<
+      { lessonId: string; lessonTitle: string; studyBoard: any; cached: boolean },
+      { lessonId: string; language?: string }
+    >({
+      query: ({ lessonId, language }) =>
+        `/api/lms/smartboard/lessons/${lessonId}${language ? `?language=${encodeURIComponent(language)}` : ""}`,
+    }),
     getMyAttendance: builder.query({
       query: (pathwayId?: string) =>
         pathwayId
@@ -1301,6 +1342,9 @@ export const {
   useUnpublishLessonAiStudyToolMutation,
   useDeleteLessonAiStudyToolMutation,
   useGetStudentLessonStudyAidsQuery,
+  useRefineLessonAiStudyDraftMutation,
+  useGetStudentSmartBoardLecturesQuery,
+  useGetStudentSmartBoardLessonQuery,
   useGetMyAttendanceQuery,
   useGetAdminAttendanceEnrolledQuery,
   useGetAdminAttendanceSessionsQuery,

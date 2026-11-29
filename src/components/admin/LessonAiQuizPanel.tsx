@@ -16,6 +16,7 @@ import {
   usePublishLessonAiQuizMutation,
 } from "../../store/apiSlice";
 import { exportPdfFromTemplate } from "../../utils/pdfExport";
+import { AiRefineWithPromptBar } from "./AiRefineWithPromptBar";
 
 interface QuizQuestionDraft {
   id: string;
@@ -389,6 +390,7 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
               )}
             </div>
           </div>
+          <AiRefineWithPromptBar lessonId={lessonId} generationId={activeGen.id} onRefined={refetch} />
 
           {activeGen.publishedLessonId && (
             <div className="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 flex items-center justify-between text-xs">

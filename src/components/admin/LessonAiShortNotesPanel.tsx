@@ -10,6 +10,7 @@ import {
 } from "../../store/apiSlice";
 import { ShortNotesData } from "../lms/LessonStudyAidsPanels";
 import { exportPdfFromTemplate } from "../../utils/pdfExport";
+import { AiRefineWithPromptBar } from "./AiRefineWithPromptBar";
 
 interface Props {
   lessonId: string;
@@ -208,6 +209,9 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
 
       {draft && (
         <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+          {activeGen && (
+            <AiRefineWithPromptBar lessonId={lessonId} generationId={activeGen.id} onRefined={refetch} />
+          )}
           {activeGen?.updatedBy && (
             <p className="text-[11px] text-slate-400">Last edited by: {activeGen.updatedBy}</p>
           )}

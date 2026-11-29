@@ -5,7 +5,6 @@ import { LessonTranscriptPanel } from "./LessonTranscriptPanel";
 import { LessonAiQuizPanel } from "./LessonAiQuizPanel";
 import { LessonAiShortNotesPanel } from "./LessonAiShortNotesPanel";
 import { LessonAiAssignmentPanel } from "./LessonAiAssignmentPanel";
-import { LessonAiStudyBoardPanel } from "./LessonAiStudyBoardPanel";
 
 interface LessonAiToolsPanelProps {
   lessonId: string;
@@ -19,7 +18,7 @@ interface LessonAiToolsPanelProps {
   onPublishedLesson?: (publishedLessonId: string) => void;
 }
 
-type StudyToolTab = "QUIZ" | "ASSIGNMENT" | "SHORT_NOTES" | "STUDY_BOARD";
+type StudyToolTab = "QUIZ" | "ASSIGNMENT" | "SHORT_NOTES";
 
 export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
   lessonId,
@@ -88,7 +87,6 @@ export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
                 { id: "QUIZ", label: "Quiz" },
                 { id: "ASSIGNMENT", label: "Assignment" },
                 { id: "SHORT_NOTES", label: "Short notes" },
-                { id: "STUDY_BOARD", label: "Study board" },
               ] as const
             ).map((tab) => (
               <button
@@ -133,15 +131,6 @@ export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
 
           {activeTab === "SHORT_NOTES" && (
             <LessonAiShortNotesPanel
-              lessonId={lessonId}
-              lessonTitle={lessonTitle}
-              courseTitle={courseTitle}
-              hasTranscript={hasTranscript}
-            />
-          )}
-
-          {activeTab === "STUDY_BOARD" && (
-            <LessonAiStudyBoardPanel
               lessonId={lessonId}
               lessonTitle={lessonTitle}
               courseTitle={courseTitle}

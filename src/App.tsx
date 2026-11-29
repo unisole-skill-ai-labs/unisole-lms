@@ -24,6 +24,7 @@ const ArticlesPage = lazy(routeLoaders.articles);
 const NotificationsPage = lazy(routeLoaders.notifications);
 const SupportPage = lazy(routeLoaders.support);
 const SsoExchangePage = lazy(routeLoaders.sso);
+const SmartBoardPage = lazy(routeLoaders.smartboard);
 
 // Lazy-loaded Admin & Mentor Portal (Isolated from student bundle)
 const AdminLayout = lazy(routeLoaders.adminLayout);
@@ -171,6 +172,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <EnrolledCoursesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="smartboard"
+          element={
+            <ProtectedRoute>
+              <SmartBoardPage />
             </ProtectedRoute>
           }
         />
