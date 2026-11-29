@@ -30,6 +30,7 @@ export interface SmartboardStepItem {
   formula?: string;
   detail: string;
   highlightLabel?: string;
+  diagramNodes?: string[];
 }
 
 export interface SmartboardDiagramSpec {
@@ -169,8 +170,13 @@ function renderPlanToTldraw(
       },
     });
 
+    const currentStep = plan.steps[Math.min(activeCount - 1, plan.steps.length - 1)];
     const nodes = (
-      plan.diagram.nodes?.length ? plan.diagram.nodes : plan.steps.map((s) => s.title)
+      currentStep?.diagramNodes?.length
+        ? currentStep.diagramNodes
+        : plan.diagram.nodes?.length
+        ? plan.diagram.nodes
+        : plan.steps.map((s) => s.title)
     ).slice(0, 4);
     const dType = plan.diagram.type || "concept_map";
 
@@ -507,8 +513,12 @@ const Html5FallbackCanvas: React.FC<{
     ctx.font = "bold 15px system-ui, sans-serif";
     ctx.fillText(cleanLatexForCanvas(`Diagram: ${plan.diagram.title}`), 40, 52);
 
-    const nodes = plan.diagram.nodes || [];
     const activeCount = showAll ? plan.steps.length : Math.max(1, visibleSteps);
+    const currentStep = plan.steps[Math.min(activeCount - 1, plan.steps.length - 1)];
+    const nodes =
+      currentStep?.diagramNodes?.length
+        ? currentStep.diagramNodes
+        : plan.diagram.nodes || [];
     nodes.slice(0, 5).forEach((n, idx) => {
       const ny = 82 + idx * 78;
       ctx.fillStyle = idx < activeCount ? "#eff6ff" : "#ffffff";
