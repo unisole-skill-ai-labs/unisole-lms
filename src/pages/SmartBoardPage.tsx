@@ -32,24 +32,24 @@ function convertStudyBoardToPlan(
 ): SmartboardPlan {
   const steps = [
     {
-      title: "Step 1: Big Idea & Prerequisites",
+      title: "1. Core Concept",
       formula: board.prerequisites.slice(0, 2).join(" · "),
       detail: board.big_idea,
-      highlightLabel: "Big Idea",
+      highlightLabel: "Core Concept",
     },
-    ...board.sections.slice(0, 3).map((sec, idx) => ({
-      title: `Step ${idx + 2}: ${sec.heading}`,
+    ...board.sections.slice(0, 2).map((sec, idx) => ({
+      title: `${idx + 2}. ${sec.heading}`,
       formula: "",
-      detail: sec.bullets.slice(0, 3).join(" • "),
+      detail: sec.bullets.slice(0, 2).join(" • "),
       highlightLabel: sec.heading,
     })),
     {
-      title: `Worked Example: ${board.worked_example.problem}`,
+      title: `${Math.min(4, board.sections.slice(0, 2).length + 2)}. Worked Example`,
       formula: board.worked_example.answer,
-      detail: board.worked_example.steps.join(" → "),
+      detail: `${board.worked_example.problem} → ${board.worked_example.steps.slice(0, 2).join(" → ")}`,
       highlightLabel: "Worked Example",
     },
-  ];
+  ].slice(0, 4);
 
   const firstFlow = board.sections.find((s) => s.visual?.type === "flow")?.visual as
     | { type: "flow"; nodes: string[] }
@@ -61,8 +61,8 @@ function convertStudyBoardToPlan(
     diagram: {
       type: "concept_map",
       title: lessonTitle,
-      labels: firstFlow?.nodes || board.sections.map((s) => s.heading),
-      nodes: firstFlow?.nodes || board.sections.map((s) => s.heading),
+      labels: (firstFlow?.nodes || board.sections.map((s) => s.heading)).slice(0, 4),
+      nodes: (firstFlow?.nodes || board.sections.map((s) => s.heading)).slice(0, 4),
     },
     steps,
     tip:

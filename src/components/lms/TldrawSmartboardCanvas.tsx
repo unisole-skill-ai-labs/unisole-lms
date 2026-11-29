@@ -154,52 +154,37 @@ function renderPlanToTldraw(
       editor.deleteShapes(Array.from(existing));
     }
 
-    // ─── LEFT ZONE: Colorful Visual Diagram Board (x: 40..540) ─────────────────
-    safeCreateShape(editor, {
-      id: makeShapeId("diag_frame"),
-      type: "geo",
-      x: 40,
-      y: 40,
-      props: {
-        geo: "rectangle",
-        w: 500,
-        h: 540,
-        color: "light-blue",
-        fill: "none",
-        dash: "solid",
-      },
-    });
-
+    // ─── LEFT ZONE: Clean Open-Whitespace Visual Diagram (x: 60..500) ──────────
     safeCreateShape(editor, {
       id: makeShapeId("diag_title"),
       type: "text",
-      x: 64,
-      y: 56,
+      x: 60,
+      y: 50,
       props: {
-        richText: toRichText(cleanLatexForCanvas(`Diagram: ${plan.diagram.title || plan.title}`)),
+        richText: toRichText(cleanLatexForCanvas(conciseText(plan.diagram.title || plan.title, 40))),
         color: "blue",
         size: "m",
-        w: 450,
+        w: 420,
         autoSize: false,
       },
     });
 
     const nodes = (
       plan.diagram.nodes?.length ? plan.diagram.nodes : plan.steps.map((s) => s.title)
-    ).slice(0, 6);
+    ).slice(0, 4);
     const dType = plan.diagram.type || "concept_map";
 
     if (dType === "coulomb" || dType === "dipole") {
       safeCreateShape(editor, {
         id: makeShapeId("q1"),
         type: "geo",
-        x: 110,
-        y: 230,
+        x: 90,
+        y: 200,
         props: {
           geo: "ellipse",
           w: 76,
           h: 76,
-          color: "red",
+          color: "blue",
           fill: "semi",
           richText: toRichText("+q₁"),
         },
@@ -207,73 +192,72 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId("q2"),
         type: "geo",
-        x: 380,
-        y: 230,
+        x: 340,
+        y: 200,
         props: {
           geo: "ellipse",
           w: 76,
           h: 76,
-          color: dType === "dipole" ? "blue" : "red",
-          fill: "semi",
+          color: "blue",
+          fill: dType === "dipole" ? "none" : "semi",
           richText: toRichText(dType === "dipole" ? "-q₂" : "+q₂"),
         },
       });
       safeCreateShape(editor, {
         id: makeShapeId("vec_r"),
         type: "arrow",
-        x: 192,
-        y: 268,
+        x: 174,
+        y: 238,
         props: {
           start: { x: 0, y: 0 },
-          end: { x: 180, y: 0 },
+          end: { x: 158, y: 0 },
           color: "blue",
-          richText: toRichText("r / F⃗₁₂"),
+          richText: toRichText("r  (F = k·q₁·q₂ / r²)"),
         },
       });
     } else if (dType === "capacitor") {
       safeCreateShape(editor, {
         id: makeShapeId("plate_l"),
         type: "geo",
-        x: 150,
-        y: 160,
-        props: { geo: "rectangle", w: 22, h: 240, color: "red", fill: "solid" },
+        x: 140,
+        y: 140,
+        props: { geo: "rectangle", w: 18, h: 210, color: "blue", fill: "solid" },
       });
       safeCreateShape(editor, {
         id: makeShapeId("plate_r"),
         type: "geo",
-        x: 400,
-        y: 160,
-        props: { geo: "rectangle", w: 22, h: 240, color: "blue", fill: "solid" },
+        x: 360,
+        y: 140,
+        props: { geo: "rectangle", w: 18, h: 210, color: "black", fill: "solid" },
       });
-      [200, 270, 340].forEach((ay, i) => {
+      [180, 245, 310].forEach((ay, i) => {
         safeCreateShape(editor, {
           id: makeShapeId(`efield_${i}`),
           type: "arrow",
-          x: 185,
+          x: 170,
           y: ay,
           props: {
             start: { x: 0, y: 0 },
-            end: { x: 205, y: 0 },
-            color: "violet",
-            richText: toRichText(i === 1 ? "E⃗ = σ/ε₀" : ""),
+            end: { x: 178, y: 0 },
+            color: "blue",
+            richText: toRichText(i === 1 ? "E = σ / ε₀" : ""),
           },
         });
       });
     } else if (dType === "rlc") {
-      const labels = ["R (Resistor)", "L (Inductor)", "C (Capacitor)"];
-      const rlcColors: Array<"blue" | "violet" | "green"> = ["blue", "violet", "green"];
+      const labels = ["R", "L", "C"];
       labels.forEach((lbl, i) => {
         safeCreateShape(editor, {
           id: makeShapeId(`rlc_${i}`),
           type: "geo",
-          x: 75 + i * 150,
-          y: 210,
+          x: 70 + i * 145,
+          y: 190,
           props: {
             geo: "rectangle",
-            w: 124,
-            h: 68,
-            color: i < activeCount ? rlcColors[i] : "grey",
-            fill: "semi",
+            w: 100,
+            h: 64,
+            color: i < activeCount ? "blue" : "grey",
+            fill: i < activeCount ? "semi" : "none",
             richText: toRichText(lbl),
           },
         });
@@ -281,28 +265,25 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId("rlc_ac"),
         type: "geo",
-        x: 220,
-        y: 360,
+        x: 195,
+        y: 320,
         props: {
           geo: "ellipse",
-          w: 140,
-          h: 72,
-          color: "orange",
-          fill: "semi",
+          w: 130,
+          h: 68,
+          color: "blue",
+          fill: "none",
           richText: toRichText("V = V₀ sin(ωt)"),
         },
       });
     } else {
-      // Colorful 2-column flow with edge-to-edge arrows (never crossing text!)
-      const boxW = 200;
-      const boxH = 84;
+      // Minimalist vertical flow (max 4 spacious nodes, single royal-blue accent)
+      const boxW = 320;
+      const boxH = 66;
       nodes.forEach((nodeLabel, idx) => {
         const isHighlighted = idx < activeCount;
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const nx = 68 + col * 240;
-        const ny = 120 + row * 135;
-        const nodeColor = isHighlighted ? PALETTE[idx % PALETTE.length] : "grey";
+        const nx = 80;
+        const ny = 115 + idx * 108;
 
         safeCreateShape(editor, {
           id: makeShapeId(`node_${idx}`),
@@ -313,142 +294,82 @@ function renderPlanToTldraw(
             geo: "rectangle",
             w: boxW,
             h: boxH,
-            color: nodeColor,
+            color: isHighlighted ? "blue" : "grey",
             fill: isHighlighted ? "semi" : "none",
-            richText: toRichText(cleanLatexForCanvas(nodeLabel)),
+            richText: toRichText(cleanLatexForCanvas(conciseText(nodeLabel, 32))),
           },
         });
 
         if (idx > 0) {
-          const prevCol = (idx - 1) % 2;
-          const prevRow = Math.floor((idx - 1) / 2);
-          const px = 68 + prevCol * 240;
-          const py = 120 + prevRow * 135;
-
-          if (prevRow === row) {
-            // Left box -> Right box on same row (edge to edge)
-            safeCreateShape(editor, {
-              id: makeShapeId(`edge_${idx}`),
-              type: "arrow",
-              x: px + boxW + 4,
-              y: py + boxH / 2,
-              props: {
-                start: { x: 0, y: 0 },
-                end: { x: nx - (px + boxW) - 8, y: 0 },
-                color: isHighlighted ? nodeColor : "grey",
-              },
-            });
-          } else {
-            // Bottom of previous row -> Top of next row
-            safeCreateShape(editor, {
-              id: makeShapeId(`edge_${idx}`),
-              type: "arrow",
-              x: px + boxW / 2,
-              y: py + boxH + 4,
-              props: {
-                start: { x: 0, y: 0 },
-                end: { x: nx + boxW / 2 - (px + boxW / 2), y: ny - (py + boxH) - 8 },
-                color: isHighlighted ? nodeColor : "grey",
-              },
-            });
-          }
+          safeCreateShape(editor, {
+            id: makeShapeId(`edge_${idx}`),
+            type: "arrow",
+            x: nx + boxW / 2,
+            y: ny - 38,
+            props: {
+              start: { x: 0, y: 0 },
+              end: { x: 0, y: 34 },
+              color: isHighlighted ? "blue" : "grey",
+            },
+          });
         }
       });
     }
 
-    // ─── RIGHT ZONE: Clean, Concise Step-by-Step Cards (x: 580..1180) ──────────
-    let curY = 40;
-    const cardW = 600;
-    const textW = 556;
+    // ─── RIGHT ZONE: Minimalist Step-by-Step Cards (x: 540..1120) ─────────────
+    let curY = 50;
+    const cardW = 560;
+    const textW = 516;
 
-    // Header Card: show full hook only on Step 1 or Show All; keep compact on Steps 2+
-    const showHook = showAll || activeCount === 1;
-    const hdrTitle = cleanLatexForCanvas(conciseText(plan.title, 70));
-    const hdrSub = showHook
-      ? cleanLatexForCanvas(conciseText(plan.whyItMatters || plan.summary || "", 170))
-      : "";
-    const hdrTitleH = estimateTextHeight(hdrTitle, 38, 32);
-    const hdrSubH = hdrSub ? estimateTextHeight(hdrSub, 50, 25) + 10 : 0;
-    const hdrH = Math.max(showHook ? 105 : 64, hdrTitleH + hdrSubH + 34);
-
-    safeCreateShape(editor, {
-      id: makeShapeId("hdr_box"),
-      type: "geo",
-      x: 580,
-      y: curY,
-      props: {
-        geo: "rectangle",
-        w: cardW,
-        h: hdrH,
-        color: "violet",
-        fill: "semi",
-      },
-    });
+    // Clean Topic Heading (no heavy box — open whitespace like a real markerboard)
+    const hdrTitle = cleanLatexForCanvas(conciseText(plan.title, 56));
     safeCreateShape(editor, {
       id: makeShapeId("hdr_title"),
       type: "text",
-      x: 602,
-      y: curY + 14,
+      x: 540,
+      y: curY,
       props: {
         richText: toRichText(hdrTitle),
-        color: "violet",
-        size: "m",
-        w: textW,
+        color: "blue",
+        size: "l",
+        w: cardW,
         autoSize: false,
       },
     });
-    if (hdrSub) {
-      safeCreateShape(editor, {
-        id: makeShapeId("hdr_sub"),
-        type: "text",
-        x: 602,
-        y: curY + 14 + hdrTitleH + 8,
-        props: {
-          richText: toRichText(hdrSub),
-          color: "black",
-          size: "s",
-          w: textW,
-          autoSize: false,
-        },
-      });
-    }
-    curY += hdrH + 18;
+    curY += 56;
 
-    // Step Cards: in step-by-step mode show ONLY the current slide; in Show All mode show all steps
+    // Step Cards: in step-by-step mode show ONLY 1 card (1 title + 2-4 crisp lines)
     const startIdx = showAll ? 0 : Math.min(activeCount - 1, plan.steps.length - 1);
     const endIdx = showAll ? plan.steps.length : Math.min(activeCount, plan.steps.length);
 
     for (let i = startIdx; i < endIdx; i++) {
       const st = plan.steps[i];
       const isCurrent = i === activeCount - 1 && !showAll;
-      const stepColor = PALETTE[i % PALETTE.length];
 
-      const titleTxt = cleanLatexForCanvas(conciseText(st.title, 78));
-      const formulaTxt = st.formula
-        ? cleanLatexForCanvas(conciseText(st.formula, 120))
-        : "";
-      const detailLines = cleanLatexForCanvas(conciseText(st.detail, 220))
+      const titleTxt = cleanLatexForCanvas(conciseText(st.title, 54));
+      const formulaTxt = st.formula ? cleanLatexForCanvas(conciseText(st.formula, 78)) : "";
+      const detailLines = cleanLatexForCanvas(conciseText(st.detail, 155))
         .split(/\s*(?:•|→)\s*/)
         .filter(Boolean)
         .slice(0, 3)
-        .map((line) => `• ${line.trim()}`)
+        .map((line) => `• ${conciseText(line.trim(), 70)}`)
         .join("\n");
 
-      const titleH = estimateTextHeight(titleTxt, 38, 32);
-      const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 48, 25) + 12 : 0;
-      const detailH = estimateTextHeight(detailLines, 48, 26) + 10;
-      const boxH = Math.max(showAll ? 120 : 185, titleH + formulaH + detailH + 46);
+      const titleH = estimateTextHeight(titleTxt, 36, 32);
+      const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 44, 26) + 12 : 0;
+      const detailH = estimateTextHeight(detailLines, 44, 26) + 10;
+      const boxH = Math.max(showAll ? 115 : 170, titleH + formulaH + detailH + 48);
 
       safeCreateShape(editor, {
         id: makeShapeId(`step_box_${i}`),
         type: "geo",
-        x: 580,
+        x: 540,
         y: curY,
         props: {
           geo: "rectangle",
           w: cardW,
           h: boxH,
-          color: stepColor,
+          color: isCurrent ? "blue" : "grey",
           fill: isCurrent ? "semi" : "none",
         },
       });
@@ -456,27 +377,27 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId(`step_title_${i}`),
         type: "text",
-        x: 602,
-        y: curY + 14,
+        x: 562,
+        y: curY + 16,
         props: {
           richText: toRichText(titleTxt),
-          color: stepColor,
+          color: "blue",
           size: "m",
           w: textW,
           autoSize: false,
         },
       });
 
-      let innerY = curY + 14 + titleH + 10;
+      let innerY = curY + 16 + titleH + 10;
       if (formulaTxt) {
         safeCreateShape(editor, {
           id: makeShapeId(`step_formula_${i}`),
           type: "text",
-          x: 602,
+          x: 562,
           y: innerY,
           props: {
             richText: toRichText(formulaTxt),
-            color: "red",
+            color: "black",
             size: "s",
             w: textW,
             autoSize: false,
@@ -488,7 +409,7 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId(`step_detail_${i}`),
         type: "text",
-        x: 602,
+        x: 562,
         y: innerY,
         props: {
           richText: toRichText(detailLines),
@@ -499,35 +420,36 @@ function renderPlanToTldraw(
         },
       });
 
-      curY += boxH + 16;
+      curY += boxH + 18;
     }
 
-    // Pro Tip / Common Mistake Callout (Yellow/Orange)
+    // Concise Pro Tip when final step or Show All is active
     if ((activeCount >= plan.steps.length || showAll) && plan.tip) {
-      const tipTxt = cleanLatexForCanvas(`Tip: ${conciseText(plan.tip, 140)}`);
-      const tipH = Math.max(82, estimateTextHeight(tipTxt, 50, 26) + 34);
+      const tipTxt = cleanLatexForCanvas(`Tip: ${conciseText(plan.tip, 110)}`);
+      const tipH = Math.max(72, estimateTextHeight(tipTxt, 46, 26) + 28);
 
       safeCreateShape(editor, {
         id: makeShapeId("tip_box"),
         type: "geo",
-        x: 580,
+        x: 540,
         y: curY,
         props: {
           geo: "rectangle",
           w: cardW,
           h: tipH,
-          color: "yellow",
-          fill: "semi",
+          color: "blue",
+          fill: "none",
+          dash: "dashed",
         },
       });
       safeCreateShape(editor, {
         id: makeShapeId("tip_txt"),
         type: "text",
-        x: 602,
+        x: 562,
         y: curY + 14,
         props: {
           richText: toRichText(tipTxt),
-          color: "orange",
+          color: "black",
           size: "s",
           w: textW,
           autoSize: false,
@@ -536,7 +458,6 @@ function renderPlanToTldraw(
     }
   });
 
-  // Fit all shapes cleanly in the viewport without overriding camera x/y
   setTimeout(() => {
     try {
       const ids = editor.getCurrentPageShapeIds();
