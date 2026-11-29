@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   BookOpen,
   Calendar,
+  CalendarCheck,
   Users,
   UserCheck,
   ExternalLink,
@@ -95,6 +96,9 @@ export default function AdminLayout() {
       ? [{ name: "Student View", path: "/admin/mentor-view", icon: UserCheck }]
       : []),
     { name: "Calendar", path: "/admin/calendar", icon: Calendar },
+    ...(isCourseManager
+      ? [{ name: "Live Attendance", path: "/admin/attendance", icon: CalendarCheck }]
+      : []),
     ...(isAdmin
       ? [{ name: "Students", path: "/admin/students", icon: Users }]
       : []),

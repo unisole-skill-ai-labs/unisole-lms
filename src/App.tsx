@@ -33,6 +33,7 @@ const EditCoursePage = lazy(routeLoaders.adminEditCourse);
 const SubmissionsPage = lazy(routeLoaders.adminSubmissions);
 const FilesPage = lazy(routeLoaders.adminFiles);
 const StudentsPage = lazy(routeLoaders.adminStudents);
+const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage"));
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route path="attendance" element={<AdminAttendancePage />} />
       </Route>
 
       {/* Main Student LMS Shell */}

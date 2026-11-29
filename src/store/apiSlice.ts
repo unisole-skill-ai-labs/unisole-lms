@@ -82,6 +82,7 @@ export const apiSlice = createApi({
     "DashboardSummary",
     "LessonTranscript",
     "LessonAiGeneration",
+    "Attendance",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -1157,6 +1158,36 @@ export const apiSlice = createApi({
         pathwayId
           ? `/api/lms/attendance?pathway=${encodeURIComponent(pathwayId)}`
           : `/api/lms/attendance`,
+      providesTags: ["Attendance"],
+    }),
+    getAdminAttendanceEnrolled: builder.query({
+      query: (pathway = "cs-agentic") =>
+        `/api/admin/attendance/enrolled?pathway=${encodeURIComponent(pathway)}`,
+      providesTags: ["Attendance"],
+    }),
+    getAdminAttendanceSessions: builder.query({
+      query: (pathway = "cs-agentic") =>
+        `/api/admin/attendance/sessions?pathway=${encodeURIComponent(pathway)}`,
+      providesTags: ["Attendance"],
+    }),
+    getAdminAttendanceSessionDetail: builder.query({
+      query: (id: string) => `/api/admin/attendance/sessions/${id}`,
+      providesTags: (_res, _err, id) => [{ type: "Attendance", id }],
+    }),
+    saveAdminAttendanceSession: builder.mutation({
+      query: (body: any) => ({
+        url: "/api/admin/attendance/sessions",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Attendance"],
+    }),
+    deleteAdminAttendanceSession: builder.mutation({
+      query: (id: string) => ({
+        url: `/api/admin/attendance/sessions/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Attendance"],
     }),
   }),
 });
@@ -1271,4 +1302,9 @@ export const {
   useDeleteLessonAiStudyToolMutation,
   useGetStudentLessonStudyAidsQuery,
   useGetMyAttendanceQuery,
+  useGetAdminAttendanceEnrolledQuery,
+  useGetAdminAttendanceSessionsQuery,
+  useGetAdminAttendanceSessionDetailQuery,
+  useSaveAdminAttendanceSessionMutation,
+  useDeleteAdminAttendanceSessionMutation,
 } = apiSlice;
