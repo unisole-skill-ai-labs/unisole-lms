@@ -238,22 +238,23 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
           {activeGen?.updatedBy && (
             <p className="text-[11px] text-slate-400">Last edited by: {activeGen.updatedBy}</p>
           )}
-          <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#0B1120] text-white border border-slate-800">
+          <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-white text-slate-900 border-b-2 border-blue-600 shadow-2xs">
             <div className="flex items-center gap-2.5">
-              <img
-                src="/unisole-brand-logo.png"
-                alt="Unisole"
-                className="h-8 w-auto object-contain rounded"
-              />
+              <svg className="w-8 h-8 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Unisole">
+                <path d="M26 10 C12 22, 12 42, 28 50" stroke="#60a5fa" strokeWidth="6" strokeLinecap="round"/>
+                <path d="M24 22 C40 28, 42 42, 26 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round"/>
+                <path d="M40 40 L52 28" stroke="#60a5fa" strokeWidth="5.5" strokeLinecap="round"/>
+                <circle cx="53" cy="26" r="2.5" fill="#1e293b"/>
+              </svg>
               <div>
-                <div className="text-xs font-extrabold tracking-wide leading-tight">Unisole</div>
-                <div className="text-[9px] uppercase tracking-[0.18em] text-blue-300">
-                  Flowers of the Sky
+                <div className="text-sm font-extrabold tracking-tight leading-tight text-slate-900">Unisole</div>
+                <div className="text-[11px] text-slate-500 font-medium">
+                  {courseTitle} &middot; {lessonTitle}
                 </div>
               </div>
             </div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300">
-              Assignment Sheet
+            <span className="text-[11px] font-semibold text-slate-500">
+              {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
             </span>
           </div>
           <input

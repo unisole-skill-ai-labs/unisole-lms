@@ -1,3 +1,5 @@
+import { renderTextWithLatex } from "./latexHtml";
+
 export interface PdfQuizQuestion {
   id: string;
   question: string;
@@ -73,10 +75,11 @@ export function renderPdfDocument<T>(
 <head>
   <meta charset="UTF-8" />
   <title>${safeTitle}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <style>
     @page {
       size: A4 portrait;
-      margin: 16mm 14mm 18mm 14mm;
+      margin: 16mm 16mm 18mm 16mm;
       @bottom-right {
         content: "Page " counter(page) " of " counter(pages);
         font-size: 8.5pt;
@@ -87,76 +90,138 @@ export function renderPdfDocument<T>(
       box-sizing: border-box;
     }
     body {
-      font-family: "Noto Sans Devanagari", "Nirmala UI", "Mangal", "Noto Sans", "Inter", system-ui, -apple-system, sans-serif;
+      font-family: "Inter", "Noto Sans Devanagari", "Noto Sans", system-ui, -apple-system, sans-serif;
       color: #0f172a;
       background: #ffffff;
       margin: 0;
       padding: 0;
-      line-height: 1.5;
-      font-size: 11pt;
+      line-height: 1.55;
+      font-size: 10.5pt;
     }
     .pdf-header {
-      border-bottom: 2px solid #0ea5e9;
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
     .pdf-brand-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
-      padding: 8px 12px;
-      background: #0b1120;
-      border-radius: 8px;
-      color: #ffffff;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 2px solid #2563eb;
+      background: #ffffff;
+      color: #0f172a;
     }
     .pdf-brand-left {
       display: flex;
       align-items: center;
       gap: 10px;
     }
-    .pdf-brand-logo {
-      height: 36px;
-      width: auto;
-      object-fit: contain;
-      border-radius: 4px;
+    .pdf-brand-mark {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
     }
     .pdf-brand-name {
       font-size: 13pt;
       font-weight: 800;
-      letter-spacing: 0.02em;
-      color: #ffffff;
-      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: #0f172a;
+      line-height: 1.15;
     }
     .pdf-brand-sub {
-      font-size: 7pt;
-      letter-spacing: 0.18em;
-      color: #93c5fd;
-      text-transform: uppercase;
-    }
-    .pdf-brand-tag {
       font-size: 8.5pt;
-      font-weight: 600;
-      color: #cbd5e1;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
+      color: #64748b;
+      font-weight: 500;
     }
-    .pdf-course {
-      font-size: 9.5pt;
-      color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      font-weight: 600;
+    .pdf-brand-date {
+      font-size: 9pt;
+      color: #64748b;
+      font-weight: 500;
     }
-    .pdf-title {
+    .pdf-doc-title {
       font-size: 16pt;
-      font-weight: 700;
-      margin: 4px 0 4px;
+      font-weight: 800;
+      margin: 0 0 4px;
       color: #0f172a;
     }
     .pdf-meta {
       font-size: 9.5pt;
+      color: #475569;
+      margin-bottom: 16px;
+    }
+    .paper-q {
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .paper-q-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .paper-q-text {
+      font-size: 10.5pt;
+      color: #0f172a;
+    }
+    .paper-q-num {
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .paper-q-marks {
+      font-weight: 700;
+      font-size: 10pt;
+      color: #0f172a;
+      white-space: nowrap;
+    }
+    .paper-q-hint {
+      margin: 4px 0 0 22px;
+      font-size: 9pt;
       color: #64748b;
+      font-style: italic;
+    }
+    .paper-options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 20px;
+      margin: 6px 0 0 22px;
+      font-size: 10pt;
+    }
+    .paper-opt {
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+    .paper-opt-correct {
+      background: #ecfdf5;
+      color: #065f46;
+      font-weight: 600;
+    }
+    .marking-heading {
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #1d4ed8;
+      margin: 22px 0 8px;
+    }
+    .marking-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5pt;
+      border-left: 3px solid #2563eb;
+    }
+    .marking-table th {
+      text-align: left;
+      padding: 7px 10px;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+      border-bottom: 1px solid #cbd5e1;
+      color: #0f172a;
+      font-weight: 700;
+    }
+    .marking-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #1e293b;
+      vertical-align: top;
     }
     .question-card {
       border: 1px solid #e2e8f0;
@@ -167,8 +232,8 @@ export function renderPdfDocument<T>(
       break-inside: avoid;
     }
     .question-title {
-      font-weight: 600;
-      margin-bottom: 8px;
+      font-weight: 700;
+      margin-bottom: 6px;
       color: #0f172a;
     }
     .difficulty-badge {
@@ -182,37 +247,21 @@ export function renderPdfDocument<T>(
       color: #475569;
       margin-left: 6px;
     }
-    .options-list {
-      list-style: none;
-      padding: 0;
-      margin: 0;
-    }
-    .option-item {
-      padding: 4px 8px;
-      margin-bottom: 4px;
-      border-radius: 4px;
-      border: 1px solid #f1f5f9;
-    }
-    .option-correct {
-      background: #ecfdf5;
-      border-color: #6ee7b7;
-      font-weight: 600;
-      color: #065f46;
-    }
     .explanation-box {
-      margin-top: 8px;
-      padding: 8px 10px;
+      margin-top: 6px;
+      margin-left: 22px;
+      padding: 6px 10px;
       background: #f8fafc;
-      border-left: 3px solid #0ea5e9;
-      font-size: 9.5pt;
+      border-left: 3px solid #2563eb;
+      font-size: 9.2pt;
       color: #334155;
     }
     .pdf-footer {
-      margin-top: 18px;
-      padding-top: 8px;
+      margin-top: 22px;
+      padding-top: 10px;
       border-top: 1px solid #e2e8f0;
       font-size: 8.5pt;
-      color: #94a3b8;
+      color: #64748b;
       text-align: center;
     }
   </style>
@@ -239,50 +288,73 @@ registerPdfTemplate<QuizPdfPayload>("quiz", (payload) => {
       const optionsHtml = q.options
         .map((opt, optIdx) => {
           const isCorrect = withAnswers && optIdx === q.correctOptionIndex;
-          return `<li class="option-item${isCorrect ? " option-correct" : ""}">
-            <strong>${letters[optIdx] || String(optIdx + 1)}.</strong> ${escapeHtml(opt)}${
+          return `<div class="paper-opt${isCorrect ? " paper-opt-correct" : ""}">
+            <strong>(${letters[optIdx] || String(optIdx + 1)})</strong> ${renderTextWithLatex(opt)}${
             isCorrect ? " &#10003;" : ""
           }
-          </li>`;
+          </div>`;
         })
         .join("\n");
 
       const explanationHtml =
         withAnswers && q.explanation
-          ? `<div class="explanation-box"><strong>Explanation:</strong> ${escapeHtml(
+          ? `<div class="explanation-box"><strong>Explanation:</strong> ${renderTextWithLatex(
               q.explanation
             )}</div>`
           : "";
 
-      const difficultyHtml = q.difficulty
-        ? `<span class="difficulty-badge">${escapeHtml(q.difficulty)}</span>`
-        : "";
-
-      return `<div class="question-card">
-        <div class="question-title">${idx + 1}. ${escapeHtml(q.question)}${difficultyHtml}</div>
-        <ul class="options-list">${optionsHtml}</ul>
+      return `<div class="paper-q">
+        <div class="paper-q-row">
+          <div class="paper-q-text"><span class="paper-q-num">${idx + 1}.</span>${renderTextWithLatex(q.question)}</div>
+          <div class="paper-q-marks">[1]</div>
+        </div>
+        <div class="paper-options-grid">${optionsHtml}</div>
         ${explanationHtml}
       </div>`;
     })
     .join("\n");
 
+  const markingSchemeHtml = withAnswers
+    ? `<div class="marking-heading">Marking scheme</div>
+       <table class="marking-table">
+         <thead>
+           <tr>
+             <th style="width:48px;">Q</th>
+             <th>Answer</th>
+             <th style="width:72px;">Marks</th>
+           </tr>
+         </thead>
+         <tbody>
+           ${payload.questions
+             .map(
+               (q, idx) => `<tr>
+                 <td>${idx + 1}</td>
+                 <td>(${letters[q.correctOptionIndex] || "A"}) ${renderTextWithLatex(
+                   q.options[q.correctOptionIndex] || ""
+                 )}</td>
+                 <td>1</td>
+               </tr>`
+             )
+             .join("")}
+         </tbody>
+       </table>`
+    : "";
+
   const bodyHtml = `
     <div class="pdf-header">
-      ${renderBrandBanner("Practice Quiz")}
-      <div class="pdf-course">${escapeHtml(payload.courseTitle || "Unisole LMS")}</div>
-      <div class="pdf-title">${escapeHtml(payload.lessonTitle || "Practice Quiz")}</div>
+      ${renderBrandBanner(payload.courseTitle || "Unisole LMS", payload.lessonTitle || "Practice Quiz")}
+      <h1 class="pdf-doc-title">${escapeHtml(payload.lessonTitle || "Practice Quiz")}</h1>
       <div class="pdf-meta">
-        ${payload.questions.length} Questions &middot; ${
-          withAnswers ? "Answer Key & Explanations Included" : "Questions Only"
-        }${
+        ${escapeHtml(payload.courseTitle || "Unisole LMS")} &middot; ${payload.questions.length} questions &middot; ${payload.questions.length} marks${
           payload.passingScorePercent
-            ? ` &middot; Passing Score: ${escapeHtml(payload.passingScorePercent)}%`
+            ? ` &middot; Passing: ${escapeHtml(payload.passingScorePercent)}%`
             : ""
         }
       </div>
     </div>
     ${cardsHtml}
-    <div class="pdf-footer">Generated by Unisole LMS &middot; ${escapeHtml(filename)}</div>
+    ${markingSchemeHtml}
+    <div class="pdf-footer">Generated from the Unisole LMS portal</div>
   `;
 
   return {
@@ -389,19 +461,27 @@ export interface AssignmentPdfPayload {
   };
 }
 
-function renderBrandBanner(docTypeLabel: string): string {
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const logoUrl = `${origin}/unisole-brand-logo.png`;
+function renderBrandBanner(subtitleLeft: string, _docTypeLabel?: string): string {
+  const dateStr = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
   return `
     <div class="pdf-brand-row">
       <div class="pdf-brand-left">
-        <img src="${escapeHtml(logoUrl)}" alt="Unisole" class="pdf-brand-logo" onerror="this.style.display='none'" />
+        <svg class="pdf-brand-mark" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Unisole">
+          <path d="M26 10 C12 22, 12 42, 28 50" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
+          <path d="M24 22 C40 28, 42 42, 26 56" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
+          <path d="M40 40 L52 28" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round"/>
+          <circle cx="53" cy="26" r="2.5" fill="#1e293b"/>
+        </svg>
         <div>
           <div class="pdf-brand-name">Unisole</div>
-          <div class="pdf-brand-sub">FLOWERS OF THE SKY</div>
+          <div class="pdf-brand-sub">${escapeHtml(subtitleLeft)}</div>
         </div>
       </div>
-      <div class="pdf-brand-tag">${escapeHtml(docTypeLabel)}</div>
+      <div class="pdf-brand-date">${escapeHtml(dateStr)}</div>
     </div>
   `;
 }
@@ -409,84 +489,71 @@ function renderBrandBanner(docTypeLabel: string): string {
 registerPdfTemplate<AssignmentPdfPayload>("assignment", (payload) => {
   const filename = sanitizePdfFilename(payload.courseTitle, payload.lessonTitle, "assignment");
   const a = payload.assignment;
-  const dateStr = new Date().toLocaleDateString("en-IN", { year: "numeric", month: "short", day: "numeric" });
   const questions = Array.isArray(a.questions) ? a.questions : [];
   const totalMarks = questions.reduce((sum, q) => sum + Number(q.marks || 0), 0);
+  const subHeader = [payload.courseTitle, payload.weekTitle].filter(Boolean).join(" · ");
 
   const questionsHtml =
     questions.length > 0
-      ? `<div class="question-card" style="border-color:#0ea5e9; background:#f8fafc;">
-          <div class="question-title" style="font-size:11.5pt; color:#0f172a;">
-            Assignment Questions${totalMarks > 0 ? ` <span class="difficulty-badge">Total ${totalMarks} Marks</span>` : ""}
-          </div>
-          ${questions
-            .map(
-              (q, idx) => `
-              <div style="margin-top:10px; padding:10px 12px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; page-break-inside:avoid;">
-                <div style="font-weight:700; color:#0f172a;">
-                  Q${idx + 1}. ${escapeHtml(q.question)}
-                  ${q.marks ? `<span class="difficulty-badge">${escapeHtml(q.marks)} Marks</span>` : ""}
-                </div>
-                ${q.hint ? `<div style="margin-top:4px; font-size:9pt; color:#475569;"><em>Hint: ${escapeHtml(q.hint)}</em></div>` : ""}
-              </div>`
-            )
-            .join("")}
-        </div>`
+      ? questions
+          .map(
+            (q, idx) => `
+            <div class="paper-q">
+              <div class="paper-q-row">
+                <div class="paper-q-text"><span class="paper-q-num">${idx + 1}.</span>${renderTextWithLatex(q.question)}</div>
+                <div class="paper-q-marks">[${escapeHtml(q.marks || 10)}]</div>
+              </div>
+              ${q.hint ? `<div class="paper-q-hint">Hint: ${renderTextWithLatex(q.hint)}</div>` : ""}
+            </div>`
+          )
+          .join("")
       : "";
 
   const bodyHtml = `
     <div class="pdf-header">
-      ${renderBrandBanner("Official Assignment Sheet")}
-      <div class="pdf-course">${escapeHtml(payload.courseTitle)}${payload.weekTitle ? ` &middot; ${escapeHtml(payload.weekTitle)}` : ""}</div>
-      <div class="pdf-title">${escapeHtml(a.title || payload.lessonTitle)}</div>
-      <div class="pdf-meta">Est. ${escapeHtml(a.estimated_time_minutes)} mins &middot; ${escapeHtml(dateStr)}</div>
+      ${renderBrandBanner(subHeader || "Unisole LMS")}
+      <h1 class="pdf-doc-title">${escapeHtml(a.title || payload.lessonTitle)}</h1>
+      <div class="pdf-meta">
+        ${escapeHtml(payload.courseTitle)} &middot; ${escapeHtml(payload.lessonTitle)}${
+          questions.length > 0 ? ` &middot; ${questions.length} questions` : ""
+        }${totalMarks > 0 ? ` &middot; ${totalMarks} marks` : ""} &middot; Est. ${escapeHtml(a.estimated_time_minutes)} mins
+      </div>
     </div>
-    <div class="question-card">
+    <div class="question-card" style="border-left:3px solid #2563eb; background:#f8fafc;">
       <div class="question-title">Brief</div>
-      <div>${escapeHtml(a.brief)}</div>
-      <p style="margin-top:8px;"><strong>Submission Format:</strong> ${escapeHtml(a.submission_format)}</p>
+      <div>${renderTextWithLatex(a.brief)}</div>
+      <p style="margin:6px 0 0; font-size:9.5pt;"><strong>Submission Format:</strong> ${escapeHtml(a.submission_format)}</p>
     </div>
     ${questionsHtml}
     <div class="question-card">
-      <div class="question-title">Learning Objectives</div>
-      <ul>${a.learning_objectives.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+      <div class="question-title">Deliverables &amp; Steps</div>
+      <ul style="margin:4px 0 8px; padding-left:18px;">${a.deliverables.map((d) => `<li>${renderTextWithLatex(d)}</li>`).join("")}</ul>
+      <ol style="margin:4px 0 0; padding-left:18px;">${a.steps.map((s) => `<li>${renderTextWithLatex(s)}</li>`).join("")}</ol>
     </div>
-    <div class="question-card">
-      <div class="question-title">Deliverables</div>
-      <ul>${a.deliverables.map((d) => `<li>${escapeHtml(d)}</li>`).join("")}</ul>
-    </div>
-    <div class="question-card">
-      <div class="question-title">Steps &amp; Constraints</div>
-      <ol>${a.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
-      <p><strong>Constraints:</strong></p>
-      <ul>${a.constraints.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
-    </div>
-    <div class="question-card">
-      <div class="question-title">Grading Rubric (Total 100%)</div>
-      <table style="width:100%; border-collapse:collapse; font-size:9.5pt;">
-        <thead>
-          <tr style="background:#f1f5f9;">
-            <th style="text-align:left; padding:6px; border:1px solid #cbd5e1;">Criterion</th>
-            <th style="text-align:left; padding:6px; border:1px solid #cbd5e1;">Weight</th>
-            <th style="text-align:left; padding:6px; border:1px solid #cbd5e1;">Performance Levels</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${a.rubric
-            .map(
-              (r) => `<tr>
-                <td style="padding:6px; border:1px solid #cbd5e1; font-weight:600;">${escapeHtml(r.criterion)}</td>
-                <td style="padding:6px; border:1px solid #cbd5e1;">${escapeHtml(r.weight)}%</td>
-                <td style="padding:6px; border:1px solid #cbd5e1;">${r.levels
-                  .map((l) => `${escapeHtml(l.score)} pts: ${escapeHtml(l.description)}`)
-                  .join("<br/>")}</td>
-              </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>
-    </div>
-    <div class="pdf-footer">Generated by Unisole LMS &middot; ${escapeHtml(filename)}</div>
+    <div class="marking-heading">Marking scheme</div>
+    <table class="marking-table">
+      <thead>
+        <tr>
+          <th>Criterion</th>
+          <th style="width:70px;">Weight</th>
+          <th>Performance Levels</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${a.rubric
+          .map(
+            (r) => `<tr>
+              <td style="font-weight:600;">${escapeHtml(r.criterion)}</td>
+              <td>${escapeHtml(r.weight)}%</td>
+              <td>${r.levels
+                .map((l) => `${escapeHtml(l.score)} pts: ${renderTextWithLatex(l.description)}`)
+                .join("<br/>")}</td>
+            </tr>`
+          )
+          .join("")}
+      </tbody>
+    </table>
+    <div class="pdf-footer">Generated from the Unisole LMS portal</div>
   `;
 
   return { title: filename.replace(/\.pdf$/i, ""), bodyHtml };

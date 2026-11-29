@@ -175,6 +175,12 @@ export default function SmartBoardPage() {
             <StudyBoardRenderer
               board={boardData.studyBoard}
               shortNotes={boardData.shortNotes}
+              lectureTitle={activeLecture?.lessonTitle}
+              lectureMeta={
+                activeLecture
+                  ? `${activeLecture.courseTitle} • ${activeLecture.moduleTitle}`
+                  : undefined
+              }
             />
           )}
         </div>
