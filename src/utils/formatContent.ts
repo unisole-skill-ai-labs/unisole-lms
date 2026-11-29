@@ -73,10 +73,50 @@ export function renderMarkdownToHtml(input: string): string {
   // 5. Markdown Links [title](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium hover:text-indigo-700">$1</a>');
 
-  // 6. Bullet Lists
+  // 6. Markdown Pipe Tables (| col1 | col2 |)
+  text = text.replace(
+    /(?:^|\n)((?:\|[^\n]+\|\s*\n)+\|(?:[\s:|-]+\|)+\s*(?:\n\|[^\n]+\|)*)/g,
+    (_match, tableBlock: string) => {
+      const rows = tableBlock
+        .trim()
+        .split(/\r?\n/)
+        .map((r) => r.trim())
+        .filter(Boolean);
+      if (rows.length < 2) return tableBlock;
+      const parseCells = (row: string) =>
+        row
+          .replace(/^\|/, "")
+          .replace(/\|$/, "")
+          .split("|")
+          .map((c) => c.trim());
+      const headers = parseCells(rows[0]);
+      const isSep = /^[\s|:-]+$/.test(rows[1]);
+      const bodyRows = (isSep ? rows.slice(2) : rows.slice(1)).map(parseCells);
+      const thead = `<thead class="bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200"><tr>${headers
+        .map(
+          (h) =>
+            `<th class="px-3.5 py-2.5 text-left font-bold border-b border-zinc-200 dark:border-zinc-700">${h}</th>`
+        )
+        .join("")}</tr></thead>`;
+      const tbody = `<tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">${bodyRows
+        .map(
+          (cells) =>
+            `<tr class="odd:bg-white even:bg-zinc-50/60 dark:odd:bg-zinc-900 dark:even:bg-zinc-900/50">${cells
+              .map(
+                (c) =>
+                  `<td class="px-3.5 py-2.5 text-zinc-700 dark:text-zinc-300 align-top">${c}</td>`
+              )
+              .join("")}</tr>`
+        )
+        .join("")}</tbody>`;
+      return `\n\n<div class="my-4 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800"><table class="w-full text-left text-xs sm:text-sm border-collapse">${thead}${tbody}</table></div>\n\n`;
+    }
+  );
+
+  // 7. Bullet Lists & Numbered Lists
   text = text.replace(/^\s*-\s+(.*$)/gim, '<li class="ml-4 list-disc text-zinc-700 dark:text-zinc-300">$1</li>');
 
-  // 7. Paragraph & Line Breaks
+  // 8. Paragraph & Line Breaks
   if (!hasHtml) {
     const paragraphs = text.split(/\n\n+/);
     text = paragraphs
@@ -87,9 +127,13 @@ export function renderMarkdownToHtml(input: string): string {
           trimmed.startsWith("<h1") ||
           trimmed.startsWith("<h2") ||
           trimmed.startsWith("<h3") ||
-          trimmed.startsWith("<li")
+          trimmed.startsWith("<li") ||
+          trimmed.startsWith("<div") ||
+          trimmed.startsWith("<table")
         ) {
-          return trimmed.replace(/\n/g, "<br />");
+          return trimmed.startsWith("<div") || trimmed.startsWith("<table")
+            ? trimmed
+            : trimmed.replace(/\n/g, "<br />");
         }
         return `<p class="mb-3">${trimmed.replace(/\n/g, "<br />")}</p>`;
       })
@@ -104,6 +148,7 @@ const ALLOWED_TAGS = new Set([
   "P", "BR", "STRONG", "B", "EM", "I", "U", "S",
   "H1", "H2", "H3", "H4", "H5", "H6",
   "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE", "A", "SPAN", "DIV", "HR",
+  "TABLE", "THEAD", "TBODY", "TR", "TH", "TD",
 ]);
 
 /**
