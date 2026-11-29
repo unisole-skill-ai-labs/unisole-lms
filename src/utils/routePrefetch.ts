@@ -10,6 +10,7 @@ export const routeLoaders = {
   dashboard: () => import("../pages/DashboardPage"),
   pathwayDetail: () => import("../pages/PathwayDetailPage"),
   enrolled: () => import("../pages/EnrolledCoursesPage"),
+  smartboard: () => import("../pages/SmartBoardPage"),
   activities: () => import("../pages/ActivitiesPage"),
   player: () => import("../pages/LmsPlayerPage"),
   module: () => import("../pages/ModulePage"),

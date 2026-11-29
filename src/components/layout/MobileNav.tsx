@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Home, BookOpen, Activity } from "lucide-react";
+import { Home, BookOpen, Activity, Sparkles } from "lucide-react";
 import { getPrefetchHandlers } from "../../utils/routePrefetch";
 
 export default function MobileNav() {
@@ -9,6 +9,7 @@ export default function MobileNav() {
   const tabs = [
     { name: "Home", path: "/", icon: Home },
     { name: "Courses", path: "/enrolled", icon: BookOpen },
+    { name: "SmartBoard", path: "/smartboard", icon: Sparkles },
     { name: "Activities", path: "/activities", icon: Activity },
   ];
 

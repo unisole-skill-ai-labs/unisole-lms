@@ -3,6 +3,7 @@ import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from "rea
 const LessonVideoUploadPanel = lazy(() => import("../../components/admin/LessonVideoUploadPanel"));
 const AssignmentAttachmentPanel = lazy(() => import("../../components/admin/AssignmentAttachmentPanel"));
 const LectureResourcesPanel = lazy(() => import("../../components/admin/LectureResourcesPanel"));
+const LessonAiToolsPanel = lazy(() => import("../../components/admin/LessonAiToolsPanel"));
 import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
 import {
@@ -57,6 +58,7 @@ import {
 } from "lucide-react";
 import {
   useGetAdminCourseByIdQuery,
+  useGetAdminAiStatusQuery,
   useGetAdminCourseModulesQuery,
   useAttachAdminCourseModuleMutation,
   useDetachAdminCourseModuleMutation,
@@ -96,6 +98,7 @@ export default function EditCoursePage() {
     skip: !courseId,
     refetchOnMountOrArgChange: true,
   });
+  const { data: aiStatus } = useGetAdminAiStatusQuery();
   const { data: courseModules = [], isLoading: isModulesLoading, refetch: refetchModules } = useGetAdminCourseModulesQuery(
     courseId,
     { skip: !courseId, refetchOnMountOrArgChange: true }
@@ -1669,6 +1672,27 @@ export default function EditCoursePage() {
                     </Suspense>
                   )}
 
+                  {/* AI Transcript & Quiz Tools (Phase 1-6, feature-flagged) */}
+                  {aiStatus !== undefined && activeLessonId && (
+                    <Suspense fallback={<div className="text-xs text-slate-400">Loading AI tools...</div>}>
+                      <LessonAiToolsPanel
+                        key={`ai-${activeLessonId}`}
+                        lessonId={activeLessonId}
+                        lessonTitle={lessonTitle || "Lecture"}
+                        courseTitle={course?.title || "Course"}
+                        isLessonSaved={!activeLessonId.startsWith("unsaved_")}
+                        aiEnabled={Boolean(aiStatus?.enabled)}
+                        quizLimits={aiStatus?.quizLimits}
+                        usage={aiStatus?.usage}
+                        modules={displayModules.map((m: any) => ({ id: m.id, title: m.title }))}
+                        onPublishedLesson={(publishedLessonId) => {
+                          refetchModules();
+                          setActiveLessonId(publishedLessonId);
+                        }}
+                      />
+                    </Suspense>
+                  )}
+
                   {/* Legacy link attachments (kept only if existing) */}
                   {attachments.length > 0 && (
                     <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] space-y-2">
@@ -1711,6 +1735,44 @@ export default function EditCoursePage() {
               {/* ──────────────── MODE: PRACTICE (MCQ) ──────────────── */}
               {curriculumMode === "PRACTICE" && practiceType === "MCQ" && (
                 <div className="space-y-6">
+                  {aiStatus?.enabled && questions.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        data-testid="published-quiz-pdf-questions-btn"
+                        onClick={async () => {
+                          const { exportPdfFromTemplate } = await import("../../utils/pdfExport");
+                          exportPdfFromTemplate("quiz", {
+                            courseTitle: course?.title || "Unisole Course",
+                            lessonTitle: lessonTitle || "Practice Quiz",
+                            passingScorePercent: passingScore,
+                            variant: "questions_only",
+                            questions,
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Download PDF (Questions only)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="published-quiz-pdf-answers-btn"
+                        onClick={async () => {
+                          const { exportPdfFromTemplate } = await import("../../utils/pdfExport");
+                          exportPdfFromTemplate("quiz", {
+                            courseTitle: course?.title || "Unisole Course",
+                            lessonTitle: lessonTitle || "Practice Quiz",
+                            passingScorePercent: passingScore,
+                            variant: "with_answers",
+                            questions,
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Download PDF (With answers)
+                      </button>
+                    </div>
+                  )}
                   {/* Questions List */}
                   <div className="space-y-4">
                     {questions.map((q, qIdx) => (

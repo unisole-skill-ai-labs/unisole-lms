@@ -24,6 +24,7 @@ const ArticlesPage = lazy(routeLoaders.articles);
 const NotificationsPage = lazy(routeLoaders.notifications);
 const SupportPage = lazy(routeLoaders.support);
 const SsoExchangePage = lazy(routeLoaders.sso);
+const SmartBoardPage = lazy(routeLoaders.smartboard);
 
 // Lazy-loaded Admin & Mentor Portal (Isolated from student bundle)
 const AdminLayout = lazy(routeLoaders.adminLayout);
@@ -33,6 +34,7 @@ const EditCoursePage = lazy(routeLoaders.adminEditCourse);
 const SubmissionsPage = lazy(routeLoaders.adminSubmissions);
 const FilesPage = lazy(routeLoaders.adminFiles);
 const StudentsPage = lazy(routeLoaders.adminStudents);
+const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage"));
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -113,6 +115,7 @@ export default function App() {
         <Route path="calendar" element={<CalendarPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route path="students" element={<StudentsPage />} />
+        <Route path="attendance" element={<AdminAttendancePage />} />
       </Route>
 
       {/* Main Student LMS Shell */}
@@ -169,6 +172,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <EnrolledCoursesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="smartboard"
+          element={
+            <ProtectedRoute>
+              <SmartBoardPage />
             </ProtectedRoute>
           }
         />
