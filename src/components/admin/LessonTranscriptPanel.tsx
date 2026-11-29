@@ -83,7 +83,7 @@ export const LessonTranscriptPanel: React.FC<LessonTranscriptPanelProps> = ({
         lessonId,
         text: pastedText,
         language,
-        sourceFormat: "txt",
+        sourceFormat: "TXT",
       }).unwrap();
       const t = res?.transcript;
       setPastedText("");
