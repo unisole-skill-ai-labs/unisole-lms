@@ -13,9 +13,12 @@ import {
   KeyRound,
   RotateCcw,
   MessageSquare,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import Input from "../../components/ui/Input";
 import Button from "../../components/ui/Button";
+import ChangePasswordForm from "../../components/auth/ChangePasswordForm";
 import {
   useCheckUserMutation,
   useLoginMutation,
@@ -23,12 +26,15 @@ import {
   useVerifyOtpMutation,
   useGetCollegesQuery,
   useGetBranchesQuery,
+  useGetAuthMethodsQuery,
+  usePasswordLoginMutation,
+  useChangePasswordMutation,
 } from "../../store/apiSlice";
 import { setCredentials } from "../../store/authSlice";
 import { extractErrorMessage } from "../../utils/error";
 import { getWebsiteUrl } from "../../utils/env";
 
-type AuthStep = "PHONE" | "OTP" | "PROFILE_SETUP";
+type AuthStep = "PHONE" | "OTP" | "PROFILE_SETUP" | "CHANGE_PASSWORD";
 
 interface MobileOtpFormProps {
   initialMode?: "login" | "register";
@@ -71,7 +77,11 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
 
   // Form states
   const [step, setStep] = useState<AuthStep>("PHONE");
+  const [authMode, setAuthMode] = useState<"OTP" | "PASSWORD">("OTP");
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [mustChangeToken, setMustChangeToken] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
   const [deliveryChannel, setDeliveryChannel] = useState<"WHATSAPP" | "SMS">("WHATSAPP");
   const [otpSendFailedChannel, setOtpSendFailedChannel] = useState<"WHATSAPP" | "SMS" | null>(null);
@@ -102,6 +112,10 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
   const [loginMutation, { isLoading: isLoggingIn }] = useLoginMutation();
   const [sendOtpMutation, { isLoading: isSendingOtp }] = useSendOtpMutation();
   const [verifyOtpMutation, { isLoading: isVerifyingOtp }] = useVerifyOtpMutation();
+  const { data: authMethods } = useGetAuthMethodsQuery();
+  const passwordLoginEnabled = Boolean(authMethods?.passwordLoginEnabled);
+  const [passwordLoginMutation, { isLoading: isPasswordLoggingIn }] = usePasswordLoginMutation();
+  const [changePasswordMutation, { isLoading: isChangingPassword }] = useChangePasswordMutation();
 
   const isRoadshowMode = import.meta.env.VITE_ROADSHOW_MODE === "true";
 
@@ -125,6 +139,41 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
       setOtpSendFailedChannel(targetChannel);
       setErrorMsg(extractErrorMessage(err, "Failed to send verification code. Please try again."));
       return false;
+    }
+  };
+
+  // Step 1b: Password Login
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg("");
+
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (!cleanPhone || cleanPhone.length !== 10) {
+      setErrorMsg("Please enter a valid 10-digit mobile number");
+      return;
+    }
+    if (!password) {
+      setErrorMsg("Please enter your password");
+      return;
+    }
+
+    try {
+      const response: any = await passwordLoginMutation({
+        phone: cleanPhone,
+        password,
+      }).unwrap();
+
+      if (response?.mustChangePassword) {
+        setMustChangeToken(response.token || response.accessToken);
+        setPassword("");
+        setStep("CHANGE_PASSWORD");
+        return;
+      }
+
+      dispatch(setCredentials(response));
+      navigate(from, { replace: true });
+    } catch (err: any) {
+      setErrorMsg(extractErrorMessage(err, "Invalid phone number or password"));
     }
   };
 
@@ -301,12 +350,133 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
               >
                 Send code by SMS instead
               </button>
+              {passwordLoginEnabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode("PASSWORD");
+                    setStep("PHONE");
+                    setErrorMsg("");
+                    setOtpSendFailedChannel(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-zinc-900 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 text-[11px] font-bold transition-colors cursor-pointer"
+                >
+                  Login with Password
+                </button>
+              )}
             </div>
           )}
         </div>
       )}
 
-      {step === "PHONE" && (
+      {step === "PHONE" && passwordLoginEnabled && (
+        <div
+          className="grid grid-cols-2 gap-1.5 p-1 mb-4 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 border border-zinc-200/70 dark:border-zinc-700/70"
+          role="tablist"
+          aria-label="Login method"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authMode === "OTP"}
+            onClick={() => {
+              setAuthMode("OTP");
+              setErrorMsg("");
+            }}
+            className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              authMode === "OTP"
+                ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs"
+                : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+            }`}
+          >
+            Code (WhatsApp / SMS)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={authMode === "PASSWORD"}
+            onClick={() => {
+              setAuthMode("PASSWORD");
+              setErrorMsg("");
+              setOtpSendFailedChannel(null);
+            }}
+            className={`min-h-[40px] px-2 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+              authMode === "PASSWORD"
+                ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs"
+                : "text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200"
+            }`}
+          >
+            Password
+          </button>
+        </div>
+      )}
+
+      {step === "PHONE" && authMode === "PASSWORD" && passwordLoginEnabled && (
+        <form onSubmit={handlePasswordSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              Mobile Number <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <div className="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-500 dark:text-zinc-400 flex items-center gap-1 border-r border-zinc-200 dark:border-zinc-800 pr-2 font-mono">
+                🇮🇳 +91
+              </div>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="9876543210"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                maxLength={10}
+                required
+                className="w-full pl-20 pr-4 py-2.5 min-h-[44px] bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-hidden focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-mono font-bold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1.5">
+              Password <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="w-full px-3.5 pr-11 py-2.5 min-h-[44px] bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-xl text-base sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-hidden focus:bg-white dark:focus:bg-zinc-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              >
+                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-[11px] text-zinc-400 dark:text-zinc-500 mt-1.5">
+              No password set? Ask your admin to set a password, or use a code.
+            </p>
+          </div>
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            className="w-full"
+            loading={isPasswordLoggingIn}
+            icon={ArrowRight}
+          >
+            Sign in with Password
+          </Button>
+        </form>
+      )}
+
+      {step === "PHONE" && (authMode === "OTP" || !passwordLoginEnabled) && (
         /* STEP 1: Phone */
         <form onSubmit={handlePhoneSubmit} className="space-y-4">
           <div>
@@ -579,6 +749,24 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
             Start Learning Now
           </Button>
         </form>
+      )}
+
+      {step === "CHANGE_PASSWORD" && (
+        <ChangePasswordForm
+          requireCurrentPassword={false}
+          isLoading={isChangingPassword}
+          title="Change Temporary Password"
+          subtitle="For your security, please set a personal password before continuing."
+          onSubmit={async ({ newPassword }) => {
+            const res: any = await changePasswordMutation({
+              token: mustChangeToken || undefined,
+              newPassword,
+            }).unwrap();
+            setMustChangeToken(null);
+            dispatch(setCredentials(res));
+            navigate(from, { replace: true });
+          }}
+        />
       )}
 
       {/* Back to unisole.org link */}

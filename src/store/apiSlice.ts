@@ -833,10 +833,11 @@ export const apiSlice = createApi({
       }),
     }),
     changePassword: builder.mutation({
-      query: (body: { currentPassword?: string; newPassword: string }) => ({
+      query: ({ token, ...body }: { currentPassword?: string; newPassword: string; token?: string }) => ({
         url: "/api/auth/change-password",
         method: "POST",
         body,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       }),
     }),
     setStudentTempPassword: builder.mutation({

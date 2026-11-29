@@ -10,15 +10,18 @@ import {
   BookOpen,
   Play,
   GraduationCap,
+  KeyRound,
 } from "lucide-react";
-import { updateUser, logout } from "../store/authSlice";
+import { updateUser, logout, setCredentials } from "../store/authSlice";
 import {
   useUpdateProfileMutation,
   useGetMyPathwaysQuery,
   useGetStudentProgressQuery,
+  useChangePasswordMutation,
 } from "../store/apiSlice";
 import Button from "../components/ui/Button";
 import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
+import ChangePasswordForm from "../components/auth/ChangePasswordForm";
 
 function EnrolledCourseRow({ item }: { item: any }) {
   const pathway = item.pathway || item;
@@ -66,6 +69,7 @@ export default function ProfilePage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [updateProfileApi, { isLoading: isUpdating }] = useUpdateProfileMutation();
+  const [changePasswordApi, { isLoading: isChangingPassword }] = useChangePasswordMutation();
   const { data: myPathways = [], isLoading: isPathwaysLoading } = useGetMyPathwaysQuery(undefined, {
     skip: !user,
   });
@@ -287,8 +291,66 @@ export default function ProfilePage() {
         </div>
       </div>
 
+      {/* Security & Password */}
+      <div className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-sm sm:text-base font-extrabold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Security & Password</span>
+          </h2>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            Set or update your password for phone + password login.
+          </p>
+          {resetSuccess && (
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 pt-1">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Password updated successfully.</span>
+            </p>
+          )}
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          icon={KeyRound}
+          onClick={() => {
+            setResetSuccess(false);
+            setActiveModal("resetPassword");
+          }}
+        >
+          Change password
+        </Button>
+      </div>
+
       {/* Live Class Attendance Analytics */}
       <AttendanceChartsCard />
+
+      {activeModal === "resetPassword" && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={(e) => e.target === e.currentTarget && setActiveModal(null)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-[#121622] w-full max-w-md rounded-3xl shadow-2xl border border-zinc-200/90 dark:border-zinc-800 p-6">
+            <ChangePasswordForm
+              requireCurrentPassword={Boolean(user?.hasPassword || user?.passwordUpdatedAt)}
+              isLoading={isChangingPassword}
+              title="Change Password"
+              subtitle="Update your password. Other active sessions will be signed out."
+              onCancel={() => setActiveModal(null)}
+              onSubmit={async ({ currentPassword, newPassword }) => {
+                const res: any = await changePasswordApi({
+                  currentPassword,
+                  newPassword,
+                }).unwrap();
+                dispatch(setCredentials(res));
+                setResetSuccess(true);
+                setActiveModal(null);
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Edit Field Modal */}
       {activeModal && activeModal !== "resetPassword" && (
