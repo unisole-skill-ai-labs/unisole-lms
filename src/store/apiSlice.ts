@@ -1194,6 +1194,32 @@ export const apiSlice = createApi({
       query: ({ lessonId, language }) =>
         `/api/lms/smartboard/lessons/${lessonId}${language ? `?language=${encodeURIComponent(language)}` : ""}`,
     }),
+    generateSmartboardPlan: builder.mutation({
+      query: (body: { questionId?: string; questionText: string; subject?: string; grade?: string }) => ({
+        url: "/api/lms/smartboard/plan",
+        method: "POST",
+        body,
+      }),
+    }),
+    getSmartboardNotes: builder.query({
+      query: () => "/api/lms/smartboard/notes",
+      providesTags: ["Notes"],
+    }),
+    saveSmartboardNote: builder.mutation({
+      query: (body: any) => ({
+        url: "/api/lms/smartboard/notes",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Notes"],
+    }),
+    deleteSmartboardNote: builder.mutation({
+      query: (id: string) => ({
+        url: `/api/lms/smartboard/notes/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Notes"],
+    }),
     getMyAttendance: builder.query({
       query: (pathwayId?: string) =>
         pathwayId
@@ -1345,6 +1371,10 @@ export const {
   useRefineLessonAiStudyDraftMutation,
   useGetStudentSmartBoardLecturesQuery,
   useGetStudentSmartBoardLessonQuery,
+  useGenerateSmartboardPlanMutation,
+  useGetSmartboardNotesQuery,
+  useSaveSmartboardNoteMutation,
+  useDeleteSmartboardNoteMutation,
   useGetMyAttendanceQuery,
   useGetAdminAttendanceEnrolledQuery,
   useGetAdminAttendanceSessionsQuery,
