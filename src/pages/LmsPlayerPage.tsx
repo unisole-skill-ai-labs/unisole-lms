@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 
 const HlsVideoPlayer = lazy(() => import("../components/lms/HlsVideoPlayer"));
+const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -2411,6 +2412,16 @@ export default function LmsPlayerPage() {
                 />
               )}
 
+              {selectedLesson?.id && !isQuiz && !isAssignment && (
+                <Suspense fallback={null}>
+                  <LessonStudyAidsPanels
+                    lessonId={selectedLesson.id}
+                    courseTitle={courseTitle}
+                    lessonTitle={selectedLesson.title || "Lesson"}
+                  />
+                </Suspense>
+              )}
+
               {selectedLesson.attachments && selectedLesson.attachments.length > 0 && (
                 <div className="space-y-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -2486,6 +2497,16 @@ export default function LmsPlayerPage() {
                   lessonId={selectedLesson.id}
                   resources={(selectedLesson as any).lessonResources}
                 />
+              )}
+
+              {selectedLesson?.id && !isQuiz && !isAssignment && (
+                <Suspense fallback={null}>
+                  <LessonStudyAidsPanels
+                    lessonId={selectedLesson.id}
+                    courseTitle={courseTitle}
+                    lessonTitle={selectedLesson.title || "Lesson"}
+                  />
+                </Suspense>
               )}
 
               {selectedLesson.description || selectedLesson.instructions ? (
