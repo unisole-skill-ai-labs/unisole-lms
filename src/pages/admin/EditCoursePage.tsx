@@ -1672,8 +1672,8 @@ export default function EditCoursePage() {
                     </Suspense>
                   )}
 
-                  {/* AI Transcript & Quiz Tools (Phase 1 & 2, feature-flagged) */}
-                  {aiStatus?.enabled && activeLessonId && (
+                  {/* AI Transcript & Quiz Tools (Phase 1-6, feature-flagged) */}
+                  {aiStatus !== undefined && activeLessonId && (
                     <Suspense fallback={<div className="text-xs text-slate-400">Loading AI tools...</div>}>
                       <LessonAiToolsPanel
                         key={`ai-${activeLessonId}`}
@@ -1681,7 +1681,10 @@ export default function EditCoursePage() {
                         lessonTitle={lessonTitle || "Lecture"}
                         courseTitle={course?.title || "Course"}
                         isLessonSaved={!activeLessonId.startsWith("unsaved_")}
-                        quizLimits={aiStatus.quizLimits}
+                        aiEnabled={Boolean(aiStatus?.enabled)}
+                        quizLimits={aiStatus?.quizLimits}
+                        usage={aiStatus?.usage}
+                        modules={displayModules.map((m: any) => ({ id: m.id, title: m.title }))}
                         onPublishedLesson={(publishedLessonId) => {
                           refetchModules();
                           setActiveLessonId(publishedLessonId);

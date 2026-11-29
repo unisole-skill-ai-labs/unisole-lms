@@ -51,6 +51,7 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
 }) => {
   const [count, setCount] = useState(defaultCount);
   const [difficulty, setDifficulty] = useState("mixed");
+  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("en");
   const [selectedGenId, setSelectedGenId] = useState<string | null>(null);
   const [draftQuestions, setDraftQuestions] = useState<QuizQuestionDraft[]>([]);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
@@ -64,7 +65,10 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
     pollingInterval: 0,
   });
 
-  const generations: any[] = gensData?.generations ?? [];
+  const generations: any[] = useMemo(
+    () => (gensData?.generations ?? []).filter((g: any) => !g.generationType || g.generationType === "QUIZ"),
+    [gensData]
+  );
 
   const hasInFlight = useMemo(
     () => generations.some((g) => g.status === "QUEUED" || g.status === "PROCESSING"),
@@ -118,7 +122,7 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
     setErrorMsg(null);
     setFeedbackMsg(null);
     try {
-      const res: any = await generateQuiz({ lessonId, count, difficulty }).unwrap();
+      const res: any = await generateQuiz({ lessonId, count, difficulty, language }).unwrap();
       if (res?.generationId) {
         setSelectedGenId(res.generationId);
       }
@@ -264,6 +268,16 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
               className="ml-1 w-14 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
             />
           </label>
+          <select
+            aria-label="Quiz language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as any)}
+            className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+          >
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="hinglish">Hinglish</option>
+          </select>
           <select
             aria-label="Quiz difficulty"
             value={difficulty}

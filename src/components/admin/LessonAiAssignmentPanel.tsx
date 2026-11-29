@@ -1,0 +1,420 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ClipboardList, Download, Save, CheckCircle2, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import {
+  useDeleteLessonAiStudyToolMutation,
+  useGenerateLessonAiStudyToolMutation,
+  useGetLessonAiGenerationsQuery,
+  usePatchLessonAiStudyDraftMutation,
+  usePublishLessonAiStudyToolMutation,
+} from "../../store/apiSlice";
+import { exportPdfFromTemplate } from "../../utils/pdfExport";
+
+interface RubricItem {
+  criterion: string;
+  weight: number;
+  levels: Array<{ score: number; description: string }>;
+}
+
+interface AssignmentDraft {
+  title: string;
+  brief: string;
+  learning_objectives: string[];
+  deliverables: string[];
+  steps: string[];
+  constraints: string[];
+  estimated_time_minutes: number;
+  rubric: RubricItem[];
+  resources_hint: string[];
+  submission_format: string;
+}
+
+interface Props {
+  lessonId: string;
+  lessonTitle: string;
+  courseTitle: string;
+  hasTranscript: boolean;
+  modules?: Array<{ id: string; title: string }>;
+  onPublishedLesson?: (publishedLessonId: string) => void;
+}
+
+export const LessonAiAssignmentPanel: React.FC<Props> = ({
+  lessonId,
+  lessonTitle,
+  courseTitle,
+  hasTranscript,
+  modules = [],
+  onPublishedLesson,
+}) => {
+  const [language, setLanguage] = useState<"en" | "hi" | "hinglish">("en");
+  const [difficulty, setDifficulty] = useState<"mixed" | "easy" | "medium" | "hard">("mixed");
+  const [draft, setDraft] = useState<AssignmentDraft | null>(null);
+  const [targetModuleId, setTargetModuleId] = useState<string>(modules[0]?.id || "");
+  const [allowStudentDownload, setAllowStudentDownload] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const { data: gensData, refetch } = useGetLessonAiGenerationsQuery(lessonId);
+  const assignGens = useMemo(
+    () => (gensData?.generations ?? []).filter((g: any) => g.generationType === "ASSIGNMENT"),
+    [gensData]
+  );
+  const activeGen = assignGens[0] || null;
+  const inFlight = assignGens.some((g: any) => g.status === "QUEUED" || g.status === "PROCESSING");
+
+  useEffect(() => {
+    if (!inFlight) return;
+    const t = setInterval(() => refetch(), 1500);
+    return () => clearInterval(t);
+  }, [inFlight, refetch]);
+
+  useEffect(() => {
+    const src = activeGen?.editedJson || activeGen?.outputJson;
+    if (src) {
+      setDraft(JSON.parse(JSON.stringify(src)));
+    } else {
+      setDraft(null);
+    }
+  }, [activeGen?.id, activeGen?.updatedAt]);
+
+  const [generate, { isLoading: isGenerating }] = useGenerateLessonAiStudyToolMutation();
+  const [patchDraft, { isLoading: isSaving }] = usePatchLessonAiStudyDraftMutation();
+  const [publishTool, { isLoading: isPublishing }] = usePublishLessonAiStudyToolMutation();
+  const [deleteTool] = useDeleteLessonAiStudyToolMutation();
+
+  const errText = (e: any) => e?.data?.error || e?.data?.message || e?.message || "Request failed.";
+  const rubricSum = draft ? draft.rubric.reduce((s, r) => s + Number(r.weight || 0), 0) : 0;
+
+  const handleGenerate = async () => {
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      const res: any = await generate({
+        lessonId,
+        generationType: "ASSIGNMENT",
+        language,
+        difficulty,
+      }).unwrap();
+      setFeedback(res?.cached ? "Loaded cached Assignment draft." : "Assignment generation queued...");
+      refetch();
+    } catch (e) {
+      setErrorMsg(errText(e));
+    }
+  };
+
+  const handleSave = async () => {
+    if (!activeGen || !draft) return;
+    if (rubricSum !== 100) {
+      setErrorMsg(`Rubric weights must add up to 100 (currently ${rubricSum}).`);
+      return;
+    }
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await patchDraft({ lessonId, genId: activeGen.id, data: draft }).unwrap();
+      setFeedback("Assignment draft saved.");
+    } catch (e) {
+      setErrorMsg(errText(e));
+    }
+  };
+
+  const handlePublish = async () => {
+    if (!activeGen || !draft) return;
+    if (rubricSum !== 100) {
+      setErrorMsg(`Rubric weights must add up to 100 (currently ${rubricSum}).`);
+      return;
+    }
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await patchDraft({ lessonId, genId: activeGen.id, data: draft }).unwrap();
+      const res: any = await publishTool({
+        lessonId,
+        genId: activeGen.id,
+        payload: {
+          moduleId: targetModuleId || undefined,
+          title: draft.title,
+          allowStudentDownload,
+        },
+      }).unwrap();
+      setFeedback(`Published assignment "${res?.publishedLesson?.title || draft.title}".`);
+      refetch();
+      if (res?.publishedLesson?.id && onPublishedLesson) {
+        onPublishedLesson(res.publishedLesson.id);
+      }
+    } catch (e) {
+      setErrorMsg(errText(e));
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!activeGen) return;
+    setErrorMsg(null);
+    setFeedback(null);
+    try {
+      await deleteTool({ lessonId, genId: activeGen.id }).unwrap();
+      setDraft(null);
+      setFeedback("Assignment draft deleted.");
+      refetch();
+    } catch (e) {
+      setErrorMsg(errText(e));
+    }
+  };
+
+  return (
+    <div data-testid="ai-assignment-panel" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="w-4 h-4 text-emerald-500" />
+          <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+            AI Assignment Generator
+          </span>
+          {activeGen?.status && (
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">
+              {activeGen.status}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Assignment language"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value as any)}
+            className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+          >
+            <option value="en">English</option>
+            <option value="hi">Hindi</option>
+            <option value="hinglish">Hinglish</option>
+          </select>
+          <select
+            aria-label="Assignment difficulty"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value as any)}
+            className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+          >
+            <option value="mixed">Mixed</option>
+            <option value="easy">Easy</option>
+            <option value="medium">Medium</option>
+            <option value="hard">Hard</option>
+          </select>
+          <button
+            data-testid="ai-generate-assignment-btn"
+            type="button"
+            disabled={!hasTranscript || isGenerating || inFlight}
+            onClick={handleGenerate}
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+          >
+            {isGenerating || inFlight ? "Generating..." : "Generate Assignment"}
+          </button>
+        </div>
+      </div>
+
+      {feedback && (
+        <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>{feedback}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400">
+          <AlertTriangle className="w-3.5 h-3.5" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {draft && (
+        <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+          {activeGen?.updatedBy && (
+            <p className="text-[11px] text-slate-400">Last edited by: {activeGen.updatedBy}</p>
+          )}
+          <input
+            type="text"
+            value={draft.title}
+            onChange={(e) => setDraft({ ...draft, title: e.target.value })}
+            placeholder="Assignment Title"
+            className="w-full px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+          />
+          <textarea
+            rows={3}
+            value={draft.brief}
+            onChange={(e) => setDraft({ ...draft, brief: e.target.value })}
+            placeholder="Assignment Brief"
+            className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              type="text"
+              value={draft.submission_format}
+              onChange={(e) => setDraft({ ...draft, submission_format: e.target.value })}
+              placeholder="Submission Format"
+              className="px-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+            />
+            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              Est. mins:
+              <input
+                type="number"
+                min={5}
+                max={1200}
+                value={draft.estimated_time_minutes}
+                onChange={(e) =>
+                  setDraft({ ...draft, estimated_time_minutes: Number(e.target.value) || 30 })
+                }
+                className="w-20 px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+              />
+            </label>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold">
+                Grading Rubric (Total Weight:{" "}
+                <span className={rubricSum === 100 ? "text-emerald-600" : "text-rose-600"}>
+                  {rubricSum}%
+                </span>
+                )
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft({
+                    ...draft,
+                    rubric: [
+                      ...draft.rubric,
+                      {
+                        criterion: "New Criterion",
+                        weight: Math.max(1, 100 - rubricSum),
+                        levels: [
+                          { score: 10, description: "Meets expectations" },
+                          { score: 5, description: "Needs improvement" },
+                        ],
+                      },
+                    ],
+                  })
+                }
+                className="inline-flex items-center gap-1 text-[11px] text-sky-600 font-semibold cursor-pointer"
+              >
+                <Plus className="w-3 h-3" /> Add Criterion
+              </button>
+            </div>
+            {draft.rubric.map((r, idx) => (
+              <div key={idx} className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={r.criterion}
+                  onChange={(e) => {
+                    const next = [...draft.rubric];
+                    next[idx] = { ...next[idx], criterion: e.target.value };
+                    setDraft({ ...draft, rubric: next });
+                  }}
+                  className="flex-1 px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={r.weight}
+                  onChange={(e) => {
+                    const next = [...draft.rubric];
+                    next[idx] = { ...next[idx], weight: Number(e.target.value) || 0 };
+                    setDraft({ ...draft, rubric: next });
+                  }}
+                  className="w-16 px-2 py-1 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft({ ...draft, rubric: draft.rubric.filter((_, i) => i !== idx) })
+                  }
+                  className="p-1 text-rose-500 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#070A11]/40 space-y-2 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold">
+                Publish Destination:{" "}
+                {modules.find((m) => m.id === targetModuleId)?.title || "Current Module (right after this lecture)"}
+              </span>
+              {modules.length > 0 && (
+                <select
+                  aria-label="Target week or module"
+                  value={targetModuleId}
+                  onChange={(e) => setTargetModuleId(e.target.value)}
+                  className="px-2 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120]"
+                >
+                  {modules.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.title}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <label className="inline-flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={allowStudentDownload}
+                onChange={(e) => setAllowStudentDownload(e.target.checked)}
+              />
+              <span>Allow students to download the assignment sheet</span>
+            </label>
+          </div>
+
+          <div className="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/50 text-[11px] text-amber-800 dark:text-amber-200">
+            Review carefully: Students will see this published assignment in the selected week.
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              data-testid="ai-assignment-pdf-btn"
+              type="button"
+              onClick={() =>
+                exportPdfFromTemplate("assignment", {
+                  courseTitle,
+                  lessonTitle,
+                  assignment: draft,
+                })
+              }
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download PDF
+            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                data-testid="ai-assignment-save-btn"
+                type="button"
+                disabled={isSaving}
+                onClick={handleSave}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                Save Draft
+              </button>
+              <button
+                data-testid="ai-assignment-publish-btn"
+                type="button"
+                disabled={isPublishing || rubricSum !== 100}
+                onClick={handlePublish}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+              >
+                Publish Assignment
+              </button>
+              <button
+                data-testid="ai-assignment-delete-btn"
+                type="button"
+                onClick={handleDelete}
+                className="px-2.5 py-1.5 rounded-xl text-rose-600 border border-rose-200 dark:border-rose-900 text-xs font-semibold cursor-pointer"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
