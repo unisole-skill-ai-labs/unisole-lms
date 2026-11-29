@@ -967,6 +967,7 @@ export const apiSlice = createApi({
         enabled: boolean;
         provider: string | null;
         quizLimits: { minCount: number; maxCount: number; defaultCount: number; maxTranscriptBytes: number };
+        usage?: { usedToday: number; dailyLimit: number; hourlyUsed: number; hourlyLimit: number } | null;
       },
       void
     >({
@@ -1072,6 +1073,84 @@ export const apiSlice = createApi({
         "AdminLessons",
         "AdminModules",
       ],
+    }),
+    generateLessonAiStudyTool: builder.mutation({
+      query: ({
+        lessonId,
+        generationType,
+        count,
+        difficulty,
+        length,
+        language,
+      }: {
+        lessonId: string;
+        generationType: "QUIZ" | "SHORT_NOTES" | "ASSIGNMENT" | "STUDY_BOARD";
+        count?: number;
+        difficulty?: string;
+        length?: "brief" | "detailed";
+        language?: string;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generate`,
+        method: "POST",
+        body: { generationType, count, difficulty, length, language },
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    patchLessonAiStudyDraft: builder.mutation({
+      query: ({
+        lessonId,
+        genId,
+        data,
+      }: {
+        lessonId: string;
+        genId: string;
+        data: unknown;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}`,
+        method: "PATCH",
+        body: data,
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    publishLessonAiStudyTool: builder.mutation({
+      query: ({
+        lessonId,
+        genId,
+        payload,
+      }: {
+        lessonId: string;
+        genId: string;
+        payload?: Record<string, unknown>;
+      }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}/publish`,
+        method: "POST",
+        body: payload || {},
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [
+        { type: "LessonAiGeneration", id: lessonId },
+        "AdminLessons",
+        "AdminModules",
+      ],
+    }),
+    unpublishLessonAiStudyTool: builder.mutation({
+      query: ({ lessonId, genId }: { lessonId: string; genId: string }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}/unpublish`,
+        method: "POST",
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    deleteLessonAiStudyTool: builder.mutation({
+      query: ({ lessonId, genId }: { lessonId: string; genId: string }) => ({
+        url: `/api/admin/lessons/${lessonId}/ai/generations/${genId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_res, _err, { lessonId }) => [{ type: "LessonAiGeneration", id: lessonId }],
+    }),
+    getStudentLessonStudyAids: builder.query<
+      { shortNotes: any | null; studyBoard: any | null },
+      string
+    >({
+      query: (lessonId: string) => `/api/lms/lessons/${lessonId}/study-aids`,
     }),
   }),
 });
@@ -1179,4 +1258,10 @@ export const {
   useGetLessonAiGenerationByIdQuery,
   usePatchLessonAiGenerationMutation,
   usePublishLessonAiQuizMutation,
+  useGenerateLessonAiStudyToolMutation,
+  usePatchLessonAiStudyDraftMutation,
+  usePublishLessonAiStudyToolMutation,
+  useUnpublishLessonAiStudyToolMutation,
+  useDeleteLessonAiStudyToolMutation,
+  useGetStudentLessonStudyAidsQuery,
 } = apiSlice;
