@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ClipboardList, Download, Save, CheckCircle2, AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { ClipboardList, Download, Save, CheckCircle2, AlertTriangle, Plus, Trash2, Eye, Pencil } from "lucide-react";
+import "katex/dist/katex.min.css";
+import { renderTextWithLatex } from "../../utils/latexHtml";
 import {
   useDeleteLessonAiStudyToolMutation,
   useGenerateLessonAiStudyToolMutation,
@@ -61,6 +63,7 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
   const [allowStudentDownload, setAllowStudentDownload] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [editMode, setEditMode] = useState(false);
 
   const { data: gensData, refetch } = useGetLessonAiGenerationsQuery(lessonId);
   const assignGens = useMemo(
@@ -253,10 +256,87 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
                 </div>
               </div>
             </div>
-            <span className="text-[11px] font-semibold text-slate-500">
-              {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-slate-500">
+                {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditMode((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                {editMode ? <Eye className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
+                {editMode ? "Preview Sheet" : "Edit"}
+              </button>
+            </div>
           </div>
+
+          {!editMode ? (
+            <div className="p-5 rounded-xl bg-white text-slate-900 border border-slate-200 space-y-4">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">{draft.title}</h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {courseTitle} &middot; {lessonTitle} &middot; {(draft.questions || []).length} questions
+                  {(draft.questions || []).length > 0 &&
+                    ` · ${(draft.questions || []).reduce((s, q) => s + Number(q.marks || 0), 0)} marks`}
+                  {` · Est. ${draft.estimated_time_minutes} mins`}
+                </p>
+              </div>
+
+              <div
+                className="p-3 rounded-lg bg-slate-50 border-l-3 border-blue-600 text-xs text-slate-700 leading-relaxed"
+                dangerouslySetInnerHTML={{ __html: renderTextWithLatex(draft.brief) }}
+              />
+
+              {(draft.questions || []).length === 0 ? (
+                <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+                  <span>
+                    This draft was generated before structured questions were enabled. Click <strong>Generate Assignment</strong> to create logic &amp; reasoning questions from the transcript.
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {(draft.questions || []).map((q, qIdx) => (
+                    <div key={q.id || qIdx} className="space-y-1">
+                      <div className="flex items-baseline justify-between gap-4 text-xs text-slate-900">
+                        <div className="leading-relaxed">
+                          <span className="font-bold mr-1.5">{qIdx + 1}.</span>
+                          <span dangerouslySetInnerHTML={{ __html: renderTextWithLatex(q.question) }} />
+                        </div>
+                        <span className="font-bold shrink-0">[{q.marks || 10}]</span>
+                      </div>
+                      {q.hint && (
+                        <p className="text-[11px] text-slate-500 italic pl-4">
+                          Hint: <span dangerouslySetInnerHTML={{ __html: renderTextWithLatex(q.hint) }} />
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="pt-2">
+                <div className="text-xs font-bold text-blue-700 mb-1.5">Marking scheme</div>
+                <table className="w-full text-left text-[11px] border-collapse border-l-2 border-blue-600">
+                  <thead>
+                    <tr className="bg-slate-50 border-y border-slate-200">
+                      <th className="py-1.5 px-2.5 font-bold">Criterion</th>
+                      <th className="py-1.5 px-2.5 font-bold w-16">Weight</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {draft.rubric.map((r, idx) => (
+                      <tr key={idx} className="border-b border-slate-100">
+                        <td className="py-1.5 px-2.5 font-medium">{r.criterion}</td>
+                        <td className="py-1.5 px-2.5">{r.weight}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
           <input
             type="text"
             value={draft.title}
@@ -460,6 +540,8 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
               </div>
             ))}
           </div>
+            </div>
+          )}
 
           <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#070A11]/40 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
