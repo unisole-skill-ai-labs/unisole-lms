@@ -36,7 +36,10 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
     () => (gensData?.generations ?? []).filter((g: any) => g.generationType === "SHORT_NOTES"),
     [gensData]
   );
-  const activeGen = notesGens[0] || null;
+  const latestGen = notesGens[0] || null;
+  const activeGen =
+    notesGens.find((g: any) => g.status === "DRAFT" || g.status === "PUBLISHED") ||
+    latestGen;
   const inFlight = notesGens.some((g: any) => g.status === "QUEUED" || g.status === "PROCESSING");
 
   useEffect(() => {
@@ -201,14 +204,34 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
         </div>
       )}
 
-      {activeGen?.status === "FAILED" && (
+      {latestGen?.status === "FAILED" && (
         <div className="p-3 rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/50 text-xs text-rose-700 dark:text-rose-300">
-          Generation failed: {activeGen.errorMessage || "Please retry."}
+          Latest generation failed: {latestGen.errorMessage || "Please retry."}
         </div>
       )}
 
       {draft && (
         <div className="space-y-3 border-t border-slate-200 dark:border-slate-800 pt-3">
+          <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-white text-slate-900 border-b-2 border-blue-600 shadow-2xs">
+            <div className="flex items-center gap-3">
+              <div className="inline-flex items-center justify-center bg-black px-2.5 py-1 rounded-lg shrink-0">
+                <img
+                  src="/unisole-brand-logo.png"
+                  alt="Unisole"
+                  className="h-9 w-auto object-contain block"
+                />
+              </div>
+              <div>
+                <div className="text-sm font-extrabold tracking-tight leading-tight text-slate-900">Unisole</div>
+                <div className="text-[11px] text-slate-500 font-medium">
+                  {courseTitle} &middot; {lessonTitle} &middot; Short Notes
+                </div>
+              </div>
+            </div>
+            <span className="text-[11px] font-semibold text-slate-500">
+              {new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}
+            </span>
+          </div>
           {activeGen && (
             <AiRefineWithPromptBar lessonId={lessonId} generationId={activeGen.id} onRefined={refetch} />
           )}

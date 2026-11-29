@@ -462,6 +462,8 @@ export interface AssignmentPdfPayload {
 }
 
 function renderBrandBanner(subtitleLeft: string, _docTypeLabel?: string): string {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const logoUrl = `${origin}/unisole-brand-logo.png`;
   const dateStr = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
     month: "short",
@@ -470,12 +472,9 @@ function renderBrandBanner(subtitleLeft: string, _docTypeLabel?: string): string
   return `
     <div class="pdf-brand-row">
       <div class="pdf-brand-left">
-        <svg class="pdf-brand-mark" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Unisole">
-          <path d="M26 10 C12 22, 12 42, 28 50" stroke="#60a5fa" stroke-width="6" stroke-linecap="round"/>
-          <path d="M24 22 C40 28, 42 42, 26 56" stroke="#1e293b" stroke-width="6" stroke-linecap="round"/>
-          <path d="M40 40 L52 28" stroke="#60a5fa" stroke-width="5.5" stroke-linecap="round"/>
-          <circle cx="53" cy="26" r="2.5" fill="#1e293b"/>
-        </svg>
+        <div style="display:inline-flex; align-items:center; justify-content:center; background:#000000; padding:4px 10px; border-radius:8px;">
+          <img src="${escapeHtml(logoUrl)}" alt="Unisole" style="height:40px; width:auto; object-fit:contain; display:block;" />
+        </div>
         <div>
           <div class="pdf-brand-name">Unisole</div>
           <div class="pdf-brand-sub">${escapeHtml(subtitleLeft)}</div>

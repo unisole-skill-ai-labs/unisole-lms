@@ -255,13 +255,14 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
             <p className="text-[11px] text-slate-400">Last edited by: {activeGen.updatedBy}</p>
           )}
           <div className="flex items-center justify-between px-4 py-3 rounded-xl bg-white text-slate-900 border-b-2 border-blue-600 shadow-2xs">
-            <div className="flex items-center gap-2.5">
-              <svg className="w-8 h-8 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Unisole">
-                <path d="M26 10 C12 22, 12 42, 28 50" stroke="#60a5fa" strokeWidth="6" strokeLinecap="round"/>
-                <path d="M24 22 C40 28, 42 42, 26 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round"/>
-                <path d="M40 40 L52 28" stroke="#60a5fa" strokeWidth="5.5" strokeLinecap="round"/>
-                <circle cx="53" cy="26" r="2.5" fill="#1e293b"/>
-              </svg>
+            <div className="flex items-center gap-3">
+              <div className="inline-flex items-center justify-center bg-black px-2.5 py-1 rounded-lg shrink-0">
+                <img
+                  src="/unisole-brand-logo.png"
+                  alt="Unisole"
+                  className="h-9 w-auto object-contain block"
+                />
+              </div>
               <div>
                 <div className="text-sm font-extrabold tracking-tight leading-tight text-slate-900">Unisole</div>
                 <div className="text-[11px] text-slate-500 font-medium">
@@ -654,12 +655,13 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
           <div className="bg-white text-slate-900 rounded-2xl shadow-2xl max-w-4xl w-full p-6 sm:p-10 space-y-6 my-4">
             <div className="flex items-center justify-between pb-4 border-b-2 border-blue-600">
               <div className="flex items-center gap-3">
-                <svg className="w-10 h-10 shrink-0" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Unisole">
-                  <path d="M26 10 C12 22, 12 42, 28 50" stroke="#60a5fa" strokeWidth="6" strokeLinecap="round"/>
-                  <path d="M24 22 C40 28, 42 42, 26 56" stroke="#1e293b" strokeWidth="6" strokeLinecap="round"/>
-                  <path d="M40 40 L52 28" stroke="#60a5fa" strokeWidth="5.5" strokeLinecap="round"/>
-                  <circle cx="53" cy="26" r="2.5" fill="#1e293b"/>
-                </svg>
+                <div className="inline-flex items-center justify-center bg-black px-3 py-1.5 rounded-lg shrink-0">
+                  <img
+                    src="/unisole-brand-logo.png"
+                    alt="Unisole"
+                    className="h-10 w-auto object-contain block"
+                  />
+                </div>
                 <div>
                   <div className="text-lg font-extrabold tracking-tight text-slate-900 leading-tight">Unisole</div>
                   <div className="text-xs text-slate-500 font-medium">
