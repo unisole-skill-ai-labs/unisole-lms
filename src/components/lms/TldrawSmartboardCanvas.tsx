@@ -404,8 +404,11 @@ function renderPlanToTldraw(
     }
     curY += hdrH + 18;
 
-    // Progressive Step Cards (Dynamic height + vibrant per-step colors!)
-    for (let i = 0; i < Math.min(activeCount, plan.steps.length); i++) {
+    // Step Cards: in step-by-step mode show ONLY the current slide; in Show All mode show all steps
+    const startIdx = showAll ? 0 : Math.min(activeCount - 1, plan.steps.length - 1);
+    const endIdx = showAll ? plan.steps.length : Math.min(activeCount, plan.steps.length);
+
+    for (let i = startIdx; i < endIdx; i++) {
       const st = plan.steps[i];
       const isCurrent = i === activeCount - 1 && !showAll;
       const stepColor = PALETTE[i % PALETTE.length];
@@ -417,7 +420,7 @@ function renderPlanToTldraw(
       const titleH = estimateTextHeight(titleTxt, 52, 24);
       const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 56, 22) + 6 : 0;
       const detailH = estimateTextHeight(detailTxt, 62, 22) + 6;
-      const boxH = Math.max(115, titleH + formulaH + detailH + 36);
+      const boxH = Math.max(showAll ? 115 : 180, titleH + formulaH + detailH + 40);
 
       safeCreateShape(editor, {
         id: makeShapeId(`step_box_${i}`),
@@ -437,17 +440,17 @@ function renderPlanToTldraw(
         id: makeShapeId(`step_title_${i}`),
         type: "text",
         x: 600,
-        y: curY + 12,
+        y: curY + 14,
         props: {
           richText: toRichText(titleTxt),
           color: stepColor,
-          size: "s",
+          size: "m",
           w: textW,
           autoSize: false,
         },
       });
 
-      let innerY = curY + 12 + titleH + 6;
+      let innerY = curY + 14 + titleH + 8;
       if (formulaTxt) {
         safeCreateShape(editor, {
           id: makeShapeId(`step_formula_${i}`),
@@ -584,8 +587,10 @@ const Html5FallbackCanvas: React.FC<{
     ctx.font = "bold 16px system-ui, sans-serif";
     ctx.fillText(cleanLatexForCanvas(plan.title).slice(0, 55), 475, 48);
 
-    for (let i = 0; i < Math.min(activeCount, plan.steps.length); i++) {
-      const sy = 74 + i * 112;
+    const startIdx = showAll ? 0 : Math.min(activeCount - 1, plan.steps.length - 1);
+    const endIdx = showAll ? plan.steps.length : Math.min(activeCount, plan.steps.length);
+    for (let i = startIdx; i < endIdx; i++) {
+      const sy = 74 + (i - startIdx) * 112;
       const isCur = i === activeCount - 1 && !showAll;
       ctx.fillStyle = isCur ? "#eff6ff" : "#ffffff";
       ctx.strokeStyle = isCur ? "#2563eb" : "#cbd5e1";
