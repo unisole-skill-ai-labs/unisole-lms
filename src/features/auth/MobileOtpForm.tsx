@@ -74,6 +74,7 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
   const [phone, setPhone] = useState("");
   const [otp, setOtp] = useState("");
   const [deliveryChannel, setDeliveryChannel] = useState<"WHATSAPP" | "SMS">("WHATSAPP");
+  const [otpSendFailedChannel, setOtpSendFailedChannel] = useState<"WHATSAPP" | "SMS" | null>(null);
   const [name, setName] = useState("");
   const [selectedCollege, setSelectedCollege] = useState("");
   const [customCollege, setCustomCollege] = useState("");
@@ -104,6 +105,29 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
 
   const isRoadshowMode = import.meta.env.VITE_ROADSHOW_MODE === "true";
 
+  const requestOtp = async (cleanPhone: string, targetChannel: "WHATSAPP" | "SMS") => {
+    setErrorMsg("");
+    try {
+      const otpRes: any = await sendOtpMutation({ phone: cleanPhone, channel: targetChannel }).unwrap();
+      if (otpRes?.success === false) {
+        setOtpSendFailedChannel(targetChannel);
+        setErrorMsg(
+          otpRes?.message ||
+            "We could not send the code right now. Try SMS or password login, or contact support."
+        );
+        return false;
+      }
+      setOtpSendFailedChannel(null);
+      setDeliveryChannel(targetChannel);
+      setStep("OTP");
+      return true;
+    } catch (err) {
+      setOtpSendFailedChannel(targetChannel);
+      setErrorMsg(extractErrorMessage(err, "Failed to send verification code. Please try again."));
+      return false;
+    }
+  };
+
   // Step 1: User enters phone number and clicks continue
   const handlePhoneSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -133,9 +157,7 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
         if (!checkRes.exists || !checkRes.user) {
           setStep("PROFILE_SETUP");
         } else {
-          setDeliveryChannel("WHATSAPP");
-          await sendOtpMutation({ phone: cleanPhone, channel: "WHATSAPP" }).unwrap();
-          setStep("OTP");
+          await requestOtp(cleanPhone, "WHATSAPP");
         }
       }
     } catch (err) {
@@ -197,13 +219,7 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
       }
     } else {
       // Send OTP to verify new registration
-      try {
-        setDeliveryChannel("WHATSAPP");
-        await sendOtpMutation({ phone: cleanPhone, channel: "WHATSAPP" }).unwrap();
-        setStep("OTP");
-      } catch (err) {
-        setErrorMsg(extractErrorMessage(err, "Failed to send verification code. Please try again."));
-      }
+      await requestOtp(cleanPhone, "WHATSAPP");
     }
   };
 
@@ -262,9 +278,31 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
       </div>
 
       {errorMsg && (
-        <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-400 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{errorMsg}</span>
+        <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-400 space-y-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{errorMsg}</span>
+          </div>
+          {otpSendFailedChannel && (
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => requestOtp(phone.replace(/\D/g, ""), otpSendFailedChannel)}
+                disabled={isSendingOtp}
+                className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Try again
+              </button>
+              <button
+                type="button"
+                onClick={() => requestOtp(phone.replace(/\D/g, ""), "SMS")}
+                disabled={isSendingOtp}
+                className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700 bg-white dark:bg-zinc-900 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Send code by SMS instead
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -381,14 +419,7 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
           <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1 text-xs">
             <button
               type="button"
-              onClick={async () => {
-                setErrorMsg("");
-                try {
-                  await sendOtpMutation({ phone: phone.replace(/\D/g, ""), channel: deliveryChannel }).unwrap();
-                } catch (err) {
-                  setErrorMsg(extractErrorMessage(err, "Failed to resend code"));
-                }
-              }}
+              onClick={() => requestOtp(phone.replace(/\D/g, ""), deliveryChannel)}
               disabled={isSendingOtp}
               className="min-h-[44px] px-3 text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 flex items-center gap-1 font-medium transition-colors cursor-pointer"
             >
@@ -399,20 +430,12 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
             {deliveryChannel === "WHATSAPP" ? (
               <button
                 type="button"
-                onClick={async () => {
-                  setErrorMsg("");
-                  try {
-                    setDeliveryChannel("SMS");
-                    await sendOtpMutation({ phone: phone.replace(/\D/g, ""), channel: "SMS" }).unwrap();
-                  } catch (err) {
-                    setErrorMsg(extractErrorMessage(err, "Failed to send code via SMS"));
-                  }
-                }}
+                onClick={() => requestOtp(phone.replace(/\D/g, ""), "SMS")}
                 disabled={isSendingOtp}
                 className="min-h-[44px] px-3 text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-semibold transition-colors cursor-pointer"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span>Send via SMS instead</span>
+                <span>Send code by SMS instead</span>
               </button>
             ) : (
               <button
