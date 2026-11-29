@@ -89,6 +89,7 @@ export default function StudentsPage() {
   const [selectedCourseId, setSelectedCourseId] = useState<string>("ALL");
   const [selectedMentorIdFilter, setSelectedMentorIdFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [passwordFilter, setPasswordFilter] = useState<string>("ALL");
   const [assignmentFilter, setAssignmentFilter] = useState<"ALL" | "ASSIGNED" | "UNASSIGNED">("ALL");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -148,6 +149,7 @@ export default function StudentsPage() {
     role: "STUDENT",
     enrolledOnly: true,
     courseId: selectedCourseId !== "ALL" ? selectedCourseId : undefined,
+    passwordFilter: passwordFilter !== "ALL" ? passwordFilter : undefined,
   });
 
   const studentsList: any[] = useMemo(() => {
@@ -625,6 +627,24 @@ export default function StudentsPage() {
             </div>
           )}
 
+          {/* Password Status Filter (Admin Only) */}
+          {isAdmin && (
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
+              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+              <select
+                aria-label="Filter by password status"
+                value={passwordFilter}
+                onChange={(e) => setPasswordFilter(e.target.value)}
+                className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">All Passwords</option>
+                <option value="HAS_PASSWORD">Has password</option>
+                <option value="MUST_CHANGE">Must change</option>
+                <option value="EXPIRED">Expired password</option>
+              </select>
+            </div>
+          )}
+
           {/* Hide Test Accounts Toggle (D7) */}
           <label className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 font-medium cursor-pointer shadow-2xs select-none">
             <input
@@ -817,7 +837,7 @@ export default function StudentsPage() {
                                 <Copy className="w-2.5 h-2.5" />
                               </button>
                             </div>
-                            {isAdmin && (st.hasPassword || st.mustChangePassword || st.isLocked) && (
+                            {isAdmin && (st.hasPassword || st.mustChangePassword || st.isLocked || st.isPasswordExpired) && (
                               <div className="flex flex-wrap items-center gap-1 mt-1">
                                 {st.hasPassword && (
                                   <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70 text-[10px] font-semibold">
@@ -827,6 +847,11 @@ export default function StudentsPage() {
                                 {st.mustChangePassword && (
                                   <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70 text-[10px] font-semibold">
                                     Must change
+                                  </span>
+                                )}
+                                {st.isPasswordExpired && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70 text-[10px] font-semibold">
+                                    Expired
                                   </span>
                                 )}
                                 {st.isLocked && (
