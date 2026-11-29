@@ -29,7 +29,12 @@ import {
   MoreVertical,
   UserMinus,
   ExternalLink,
+  KeyRound,
 } from "lucide-react";
+import {
+  SingleStudentPasswordModal,
+  BulkStudentPasswordModal,
+} from "../../components/admin/StudentPasswordModal";
 import {
   useGetAdminStudentsQuery,
   useGetAdminCoursesQuery,
@@ -119,6 +124,8 @@ export default function StudentsPage() {
 
   // Unenroll Confirmation Dialog state
   const [unenrollModalStudent, setUnenrollModalStudent] = useState<any | null>(null);
+  const [passwordModalStudent, setPasswordModalStudent] = useState<any | null>(null);
+  const [bulkPasswordModalOpen, setBulkPasswordModalOpen] = useState(false);
 
   // Phone masking revelation map (D6)
   const [revealedPhones, setRevealedPhones] = useState<Record<string, boolean>>({});
@@ -645,7 +652,15 @@ export default function StudentsPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBulkPasswordModalOpen(true)}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-xs cursor-pointer flex items-center gap-1.5"
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              <span>Set passwords for selected</span>
+            </button>
             <button
               type="button"
               onClick={() => setBulkAssignModalOpen(true)}
@@ -802,6 +817,25 @@ export default function StudentsPage() {
                                 <Copy className="w-2.5 h-2.5" />
                               </button>
                             </div>
+                            {isAdmin && (st.hasPassword || st.mustChangePassword || st.isLocked) && (
+                              <div className="flex flex-wrap items-center gap-1 mt-1">
+                                {st.hasPassword && (
+                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70 text-[10px] font-semibold">
+                                    Has password
+                                  </span>
+                                )}
+                                {st.mustChangePassword && (
+                                  <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70 text-[10px] font-semibold">
+                                    Must change
+                                  </span>
+                                )}
+                                {st.isLocked && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70 text-[10px] font-semibold">
+                                    Locked
+                                  </span>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -909,14 +943,25 @@ export default function StudentsPage() {
                       {/* Actions */}
                       <td className="py-4 px-4 text-right" onClick={(e) => e.stopPropagation()}>
                         {isAdmin ? (
-                          <button
-                            type="button"
-                            onClick={(e) => openAssignModal(st, e)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-xs transition-all cursor-pointer"
-                          >
-                            <UserCheck className="w-3.5 h-3.5" />
-                            <span>{assignedMentor ? "Change" : "Assign"}</span>
-                          </button>
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPasswordModalStudent(st)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-all cursor-pointer"
+                              title="Set / reset password"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                              <span className="hidden xl:inline">Password</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => openAssignModal(st, e)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white shadow-xs transition-all cursor-pointer"
+                            >
+                              <UserCheck className="w-3.5 h-3.5" />
+                              <span>{assignedMentor ? "Change" : "Assign"}</span>
+                            </button>
+                          </div>
                         ) : (
                           <button
                             type="button"
@@ -1012,6 +1057,32 @@ export default function StudentsPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            {/* Admin Password Management */}
+            {isAdmin && (
+              <div className="p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 flex items-center justify-between gap-3">
+                <div className="text-xs">
+                  <div className="font-bold text-slate-900 dark:text-white">Password Login</div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {drawerStudent.isLocked
+                      ? "Account locked due to failed attempts"
+                      : drawerStudent.mustChangePassword
+                      ? "Temporary password active (must change)"
+                      : drawerStudent.hasPassword
+                      ? "Password configured"
+                      : "No password set"}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPasswordModalStudent(drawerStudent)}
+                  className="min-h-[40px] px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Set / reset password</span>
+                </button>
+              </div>
+            )}
 
             {/* Academic Status Card */}
             <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070A11]/60 border border-slate-200/80 dark:border-slate-800/80 space-y-3">
@@ -1467,6 +1538,19 @@ export default function StudentsPage() {
             </form>
           </div>
         </div>
+      )}
+      {isAdmin && (
+        <>
+          <SingleStudentPasswordModal
+            student={passwordModalStudent}
+            onClose={() => setPasswordModalStudent(null)}
+          />
+          <BulkStudentPasswordModal
+            open={bulkPasswordModalOpen}
+            selectedStudentIds={selectedStudentIds}
+            onClose={() => setBulkPasswordModalOpen(false)}
+          />
+        </>
       )}
     </div>
   );
