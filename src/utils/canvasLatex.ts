@@ -210,7 +210,8 @@ export function cleanLatexForCanvas(raw: unknown): string {
   );
   s = s.replace(/_([0-9+\-ijnx])/g, (_, ch: string) => SUB_MAP[ch] ?? `_${ch}`);
 
-  // Clean up remaining braces / backslashes
-  s = s.replace(/\\([a-zA-Z]+)/g, "$1").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  // Clean up remaining braces / extra whitespace (preserve Windows/code backslashes like C:\Users)
+  s = s.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   return s;
 }
+

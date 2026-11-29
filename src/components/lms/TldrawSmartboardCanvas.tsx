@@ -123,13 +123,21 @@ const PALETTE: Array<"blue" | "violet" | "green" | "orange" | "light-blue" | "re
   "red",
 ];
 
-function estimateTextHeight(text: string, charsPerLine = 58, lineHeight = 24): number {
+function estimateTextHeight(text: string, charsPerLine = 46, lineHeight = 26): number {
   const paragraphs = text.split("\n");
   let totalLines = 0;
   for (const p of paragraphs) {
     totalLines += Math.max(1, Math.ceil(p.length / charsPerLine));
   }
   return totalLines * lineHeight;
+}
+
+function conciseText(text: string, maxChars = 240): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (clean.length <= maxChars) return clean;
+  const cut = clean.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(" ");
+  return (lastSpace > maxChars * 0.6 ? cut.slice(0, lastSpace) : cut) + "...";
 }
 
 function renderPlanToTldraw(
@@ -348,18 +356,20 @@ function renderPlanToTldraw(
       });
     }
 
-    // ─── RIGHT ZONE: Colorful Step-by-Step Pedagogical Cards (x: 580..1180) ───
+    // ─── RIGHT ZONE: Clean, Concise Step-by-Step Cards (x: 580..1180) ──────────
     let curY = 40;
     const cardW = 600;
-    const textW = 560;
+    const textW = 556;
 
-    // Header Card (Violet)
-    const hdrTitle = cleanLatexForCanvas(plan.title);
-    const hdrSub = cleanLatexForCanvas(plan.whyItMatters || plan.summary || "");
-    const hdrTextH =
-      estimateTextHeight(hdrTitle, 46, 28) +
-      (hdrSub ? estimateTextHeight(hdrSub, 60, 22) + 8 : 0);
-    const hdrH = Math.max(100, hdrTextH + 34);
+    // Header Card: show full hook only on Step 1 or Show All; keep compact on Steps 2+
+    const showHook = showAll || activeCount === 1;
+    const hdrTitle = cleanLatexForCanvas(conciseText(plan.title, 70));
+    const hdrSub = showHook
+      ? cleanLatexForCanvas(conciseText(plan.whyItMatters || plan.summary || "", 170))
+      : "";
+    const hdrTitleH = estimateTextHeight(hdrTitle, 38, 32);
+    const hdrSubH = hdrSub ? estimateTextHeight(hdrSub, 50, 25) + 10 : 0;
+    const hdrH = Math.max(showHook ? 105 : 64, hdrTitleH + hdrSubH + 34);
 
     safeCreateShape(editor, {
       id: makeShapeId("hdr_box"),
@@ -377,7 +387,7 @@ function renderPlanToTldraw(
     safeCreateShape(editor, {
       id: makeShapeId("hdr_title"),
       type: "text",
-      x: 600,
+      x: 602,
       y: curY + 14,
       props: {
         richText: toRichText(hdrTitle),
@@ -391,8 +401,8 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId("hdr_sub"),
         type: "text",
-        x: 600,
-        y: curY + 14 + estimateTextHeight(hdrTitle, 46, 28) + 4,
+        x: 602,
+        y: curY + 14 + hdrTitleH + 8,
         props: {
           richText: toRichText(hdrSub),
           color: "black",
@@ -413,14 +423,21 @@ function renderPlanToTldraw(
       const isCurrent = i === activeCount - 1 && !showAll;
       const stepColor = PALETTE[i % PALETTE.length];
 
-      const titleTxt = cleanLatexForCanvas(st.title);
-      const formulaTxt = st.formula ? cleanLatexForCanvas(`Formula: ${st.formula}`) : "";
-      const detailTxt = cleanLatexForCanvas(st.detail);
+      const titleTxt = cleanLatexForCanvas(conciseText(st.title, 78));
+      const formulaTxt = st.formula
+        ? cleanLatexForCanvas(conciseText(st.formula, 120))
+        : "";
+      const detailLines = cleanLatexForCanvas(conciseText(st.detail, 220))
+        .split(/\s*(?:•|→)\s*/)
+        .filter(Boolean)
+        .slice(0, 3)
+        .map((line) => `• ${line.trim()}`)
+        .join("\n");
 
-      const titleH = estimateTextHeight(titleTxt, 52, 24);
-      const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 56, 22) + 6 : 0;
-      const detailH = estimateTextHeight(detailTxt, 62, 22) + 6;
-      const boxH = Math.max(showAll ? 115 : 180, titleH + formulaH + detailH + 40);
+      const titleH = estimateTextHeight(titleTxt, 38, 32);
+      const formulaH = formulaTxt ? estimateTextHeight(formulaTxt, 48, 25) + 12 : 0;
+      const detailH = estimateTextHeight(detailLines, 48, 26) + 10;
+      const boxH = Math.max(showAll ? 120 : 185, titleH + formulaH + detailH + 46);
 
       safeCreateShape(editor, {
         id: makeShapeId(`step_box_${i}`),
@@ -439,7 +456,7 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId(`step_title_${i}`),
         type: "text",
-        x: 600,
+        x: 602,
         y: curY + 14,
         props: {
           richText: toRichText(titleTxt),
@@ -450,12 +467,12 @@ function renderPlanToTldraw(
         },
       });
 
-      let innerY = curY + 14 + titleH + 8;
+      let innerY = curY + 14 + titleH + 10;
       if (formulaTxt) {
         safeCreateShape(editor, {
           id: makeShapeId(`step_formula_${i}`),
           type: "text",
-          x: 600,
+          x: 602,
           y: innerY,
           props: {
             richText: toRichText(formulaTxt),
@@ -471,10 +488,10 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId(`step_detail_${i}`),
         type: "text",
-        x: 600,
+        x: 602,
         y: innerY,
         props: {
-          richText: toRichText(detailTxt),
+          richText: toRichText(detailLines),
           color: "black",
           size: "s",
           w: textW,
@@ -487,8 +504,8 @@ function renderPlanToTldraw(
 
     // Pro Tip / Common Mistake Callout (Yellow/Orange)
     if ((activeCount >= plan.steps.length || showAll) && plan.tip) {
-      const tipTxt = cleanLatexForCanvas(`Pro Tip / Watch Out: ${plan.tip}`);
-      const tipH = Math.max(88, estimateTextHeight(tipTxt, 60, 22) + 32);
+      const tipTxt = cleanLatexForCanvas(`Tip: ${conciseText(plan.tip, 140)}`);
+      const tipH = Math.max(82, estimateTextHeight(tipTxt, 50, 26) + 34);
 
       safeCreateShape(editor, {
         id: makeShapeId("tip_box"),
@@ -506,7 +523,7 @@ function renderPlanToTldraw(
       safeCreateShape(editor, {
         id: makeShapeId("tip_txt"),
         type: "text",
-        x: 600,
+        x: 602,
         y: curY + 14,
         props: {
           richText: toRichText(tipTxt),
