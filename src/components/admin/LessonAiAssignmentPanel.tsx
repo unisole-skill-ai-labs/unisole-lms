@@ -76,6 +76,7 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
     assignGens.find((g: any) => g.status === "DRAFT" || g.status === "PUBLISHED") ||
     latestGen;
   const inFlight = assignGens.some((g: any) => g.status === "QUEUED" || g.status === "PROCESSING");
+  const hasGenerated = assignGens.some((g: any) => g.status === "DRAFT" || g.status === "PUBLISHED");
 
   useEffect(() => {
     if (!inFlight) return;
@@ -101,6 +102,7 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
   const rubricSum = draft ? draft.rubric.reduce((s, r) => s + Number(r.weight || 0), 0) : 0;
 
   const handleGenerate = async () => {
+    if (hasGenerated || inFlight) return;
     setErrorMsg(null);
     setFeedback(null);
     try {
@@ -215,11 +217,15 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
           <button
             data-testid="ai-generate-assignment-btn"
             type="button"
-            disabled={!hasTranscript || isGenerating || inFlight}
+            disabled={!hasTranscript || isGenerating || inFlight || hasGenerated}
             onClick={handleGenerate}
-            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
           >
-            {isGenerating || inFlight ? "Generating..." : "Generate Assignment"}
+            {isGenerating || inFlight
+              ? "Generating..."
+              : hasGenerated
+              ? "Already Generated"
+              : "Generate Assignment"}
           </button>
         </div>
       </div>
