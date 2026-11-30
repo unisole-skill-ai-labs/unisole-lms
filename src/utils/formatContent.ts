@@ -99,45 +99,63 @@ export function renderMarkdownToHtml(input: string): string {
   // 4. Markdown Links [title](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium hover:text-indigo-700">$1</a>');
 
-  // 6. Markdown Pipe Tables (| col1 | col2 |)
-  text = text.replace(
-    /(?:^|\n)((?:\|[^\n]+\|\s*\n)+\|(?:[\s:|-]+\|)+\s*(?:\n\|[^\n]+\|)*)/g,
-    (_match, tableBlock: string) => {
-      const rows = tableBlock
+  // 6. Markdown Pipe Tables (| col1 | col2 |) — line-by-line parser
+  const tableBlocks: string[] = [];
+  {
+    const rawLines = text.split(/\r?\n/);
+    const outLines: string[] = [];
+    let i = 0;
+    const isPipeRow = (ln: string) => {
+      const t = ln.trim();
+      return t.startsWith("|") && t.indexOf("|", 1) > 0;
+    };
+    const isSepRow = (ln: string) => /^[\s|:-]+$/.test(ln.trim()) && ln.includes("-");
+    const parseCells = (row: string) =>
+      row
         .trim()
-        .split(/\r?\n/)
-        .map((r) => r.trim())
-        .filter(Boolean);
-      if (rows.length < 2) return tableBlock;
-      const parseCells = (row: string) =>
-        row
-          .replace(/^\|/, "")
-          .replace(/\|$/, "")
-          .split("|")
-          .map((c) => c.trim());
-      const headers = parseCells(rows[0]);
-      const isSep = /^[\s|:-]+$/.test(rows[1]);
-      const bodyRows = (isSep ? rows.slice(2) : rows.slice(1)).map(parseCells);
-      const thead = `<thead class="bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200"><tr>${headers
-        .map(
-          (h) =>
-            `<th class="px-3.5 py-2.5 text-left font-bold border-b border-zinc-200 dark:border-zinc-700">${h}</th>`
-        )
-        .join("")}</tr></thead>`;
-      const tbody = `<tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">${bodyRows
-        .map(
-          (cells) =>
-            `<tr class="odd:bg-white even:bg-zinc-50/60 dark:odd:bg-zinc-900 dark:even:bg-zinc-900/50">${cells
-              .map(
-                (c) =>
-                  `<td class="px-3.5 py-2.5 text-zinc-700 dark:text-zinc-300 align-top">${c}</td>`
-              )
-              .join("")}</tr>`
-        )
-        .join("")}</tbody>`;
-      return `\n\n<div class="my-4 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800"><table class="w-full text-left text-xs sm:text-sm border-collapse">${thead}${tbody}</table></div>\n\n`;
+        .replace(/^\|/, "")
+        .replace(/\|$/, "")
+        .split("|")
+        .map((c) => c.trim());
+
+    while (i < rawLines.length) {
+      if (isPipeRow(rawLines[i]) && i + 1 < rawLines.length && isSepRow(rawLines[i + 1])) {
+        const headers = parseCells(rawLines[i]);
+        i += 2; // skip header + separator
+        const bodyRows: string[][] = [];
+        while (i < rawLines.length && isPipeRow(rawLines[i])) {
+          bodyRows.push(parseCells(rawLines[i]));
+          i++;
+        }
+        const thead = `<thead class="bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200"><tr>${headers
+          .map(
+            (h) =>
+              `<th class="px-3.5 py-2.5 text-left font-bold border-b border-zinc-200 dark:border-zinc-700">${h}</th>`
+          )
+          .join("")}</tr></thead>`;
+        const tbody = `<tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">${bodyRows
+          .map(
+            (cells) =>
+              `<tr class="odd:bg-white even:bg-zinc-50/60 dark:odd:bg-zinc-900 dark:even:bg-zinc-900/50">${cells
+                .map(
+                  (c) =>
+                    `<td class="px-3.5 py-2.5 text-zinc-700 dark:text-zinc-300 align-top">${c}</td>`
+                )
+                .join("")}</tr>`
+          )
+          .join("")}</tbody>`;
+        const token = `%%TABLEBLOCK${tableBlocks.length}%%`;
+        tableBlocks.push(
+          `<div class="my-4 overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800"><table class="w-full text-left text-xs sm:text-sm border-collapse">${thead}${tbody}</table></div>`
+        );
+        outLines.push("", token, "");
+      } else {
+        outLines.push(rawLines[i]);
+        i++;
+      }
     }
-  );
+    text = outLines.join("\n");
+  }
 
   // 7. Bullet Lists & Numbered Lists
   text = text.replace(/^\s*-\s+(.*$)/gim, '<li class="ml-4 list-disc text-zinc-700 dark:text-zinc-300 my-0.5">$1</li>');
@@ -156,9 +174,13 @@ export function renderMarkdownToHtml(input: string): string {
         trimmed.startsWith("<li") ||
         trimmed.startsWith("<div") ||
         trimmed.startsWith("<table") ||
-        trimmed.startsWith("%%CODEBLOCK")
+        trimmed.startsWith("%%CODEBLOCK") ||
+        trimmed.startsWith("%%TABLEBLOCK")
       ) {
-        return trimmed.startsWith("<div") || trimmed.startsWith("<table") || trimmed.startsWith("%%CODEBLOCK")
+        return trimmed.startsWith("<div") ||
+          trimmed.startsWith("<table") ||
+          trimmed.startsWith("%%CODEBLOCK") ||
+          trimmed.startsWith("%%TABLEBLOCK")
           ? trimmed
           : trimmed.replace(/\n/g, "<br />");
       }
@@ -167,8 +189,9 @@ export function renderMarkdownToHtml(input: string): string {
     .filter(Boolean)
     .join("");
 
-  // Restore inline code & fenced code blocks
+  // Restore inline code, tables & fenced code blocks
   text = text.replace(/%%INLINECODE(\d+)%%/g, (_m, idx) => inlineCodes[Number(idx)] || "");
+  text = text.replace(/%%TABLEBLOCK(\d+)%%/g, (_m, idx) => tableBlocks[Number(idx)] || "");
   text = text.replace(/%%CODEBLOCK(\d+)%%/g, (_m, idx) => codeBlocks[Number(idx)] || "");
 
   return sanitizeHtml(text);
