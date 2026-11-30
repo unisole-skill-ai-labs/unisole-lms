@@ -54,7 +54,7 @@ export function renderMarkdownToHtml(input: string): string {
 
   let text = input;
 
-  // 0. Fenced Code Blocks (```lang ... ```) — extract before inline backticks/headings
+  // 0a. Fenced Code Blocks (```lang ... ```) — use underscore-free placeholders
   const codeBlocks: string[] = [];
   text = text.replace(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g, (_m, _lang, code) => {
     const escaped = String(code)
@@ -62,11 +62,25 @@ export function renderMarkdownToHtml(input: string): string {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .trimEnd();
-    const token = `@@CODEBLOCK_${codeBlocks.length}@@`;
+    const token = `%%CODEBLOCK${codeBlocks.length}%%`;
     codeBlocks.push(
       `<pre class="my-3 p-3.5 rounded-xl bg-zinc-900 text-zinc-100 font-mono text-xs overflow-x-auto leading-relaxed"><code>${escaped}</code></pre>`
     );
     return `\n\n${token}\n\n`;
+  });
+
+  // 0b. Inline Code (`code`) — extract BEFORE bold/italic so underscores inside snake_case never become <em>
+  const inlineCodes: string[] = [];
+  text = text.replace(/`([^`\n]+)`/g, (_m, inner) => {
+    const escaped = String(inner)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+    const token = `%%INLINECODE${inlineCodes.length}%%`;
+    inlineCodes.push(
+      `<code class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 font-mono text-xs">${escaped}</code>`
+    );
+    return token;
   });
 
   // 1. Headings
@@ -76,19 +90,13 @@ export function renderMarkdownToHtml(input: string): string {
 
   // 2. Bold (**text** or __text__)
   text = text.replace(/\*\*(.*?)\*\*/g, '<strong class="font-bold text-zinc-900 dark:text-zinc-100">$1</strong>');
-  text = text.replace(/__(.*?)__/g, '<strong class="font-bold text-zinc-900 dark:text-zinc-100">$1</strong>');
+  text = text.replace(/(^|[\s(])__([^_\n]+?)__([\s.,;:)!?]|$)/g, '$1<strong class="font-bold text-zinc-900 dark:text-zinc-100">$2</strong>$3');
 
-  // 3. Italic (*text* or _text_)
-  text = text.replace(/(^|[^*])\*([^*]+)\*([^*]|$)/g, '$1<em class="italic text-zinc-800 dark:text-zinc-200">$2</em>$3');
-  text = text.replace(/(^|[^_])_([^_]+)_([^_]|$)/g, '$1<em class="italic text-zinc-800 dark:text-zinc-200">$2</em>$3');
+  // 3. Italic (*text* or _text_ — word-boundary only so snake_case never turns into <em>)
+  text = text.replace(/(^|[^*])\*([^*\n]+?)\*([^*]|$)/g, '$1<em class="italic text-zinc-800 dark:text-zinc-200">$2</em>$3');
+  text = text.replace(/(^|[\s(])_([^_\n]+?)_([\s.,;:)!?]|$)/g, '$1<em class="italic text-zinc-800 dark:text-zinc-200">$2</em>$3');
 
-  // 4. Inline Code (`code`)
-  text = text.replace(/`([^`]+)`/g, (_m, inner) => {
-    const escaped = String(inner).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    return `<code class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 font-mono text-xs">${escaped}</code>`;
-  });
-
-  // 5. Markdown Links [title](url)
+  // 4. Markdown Links [title](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium hover:text-indigo-700">$1</a>');
 
   // 6. Markdown Pipe Tables (| col1 | col2 |)
@@ -148,9 +156,9 @@ export function renderMarkdownToHtml(input: string): string {
         trimmed.startsWith("<li") ||
         trimmed.startsWith("<div") ||
         trimmed.startsWith("<table") ||
-        trimmed.startsWith("@@CODEBLOCK_")
+        trimmed.startsWith("%%CODEBLOCK")
       ) {
-        return trimmed.startsWith("<div") || trimmed.startsWith("<table") || trimmed.startsWith("@@CODEBLOCK_")
+        return trimmed.startsWith("<div") || trimmed.startsWith("<table") || trimmed.startsWith("%%CODEBLOCK")
           ? trimmed
           : trimmed.replace(/\n/g, "<br />");
       }
@@ -159,8 +167,9 @@ export function renderMarkdownToHtml(input: string): string {
     .filter(Boolean)
     .join("");
 
-  // Restore fenced code blocks
-  text = text.replace(/@@CODEBLOCK_(\d+)@@/g, (_m, idx) => codeBlocks[Number(idx)] || "");
+  // Restore inline code & fenced code blocks
+  text = text.replace(/%%INLINECODE(\d+)%%/g, (_m, idx) => inlineCodes[Number(idx)] || "");
+  text = text.replace(/%%CODEBLOCK(\d+)%%/g, (_m, idx) => codeBlocks[Number(idx)] || "");
 
   return sanitizeHtml(text);
 }
