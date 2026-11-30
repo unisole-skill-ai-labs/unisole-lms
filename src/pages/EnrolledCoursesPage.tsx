@@ -164,6 +164,7 @@ export default function EnrolledCoursesPage() {
 
   const { data: myPathways = [], isLoading } = useGetMyPathwaysQuery(undefined, {
     skip: !isAuthenticated,
+    refetchOnMountOrArgChange: true,
   });
 
   const { data: submissionsData = [] } = useGetStudentSubmissionsQuery(undefined, {
