@@ -173,7 +173,13 @@ export default function MobileOtpForm({ initialMode = "login" }: MobileOtpFormPr
       dispatch(setCredentials(response));
       navigate(from, { replace: true });
     } catch (err: any) {
-      setErrorMsg(extractErrorMessage(err, "Invalid phone number or password"));
+      if (err?.status === 401 && err?.data?.code !== "TEMP_PASSWORD_EXPIRED") {
+        setErrorMsg(
+          "Wrong phone number or password. You can also log in with the code, or ask your coordinator for a password."
+        );
+        return;
+      }
+      setErrorMsg(extractErrorMessage(err, "Wrong phone number or password. You can also log in with the code, or ask your coordinator for a password."));
     }
   };
 

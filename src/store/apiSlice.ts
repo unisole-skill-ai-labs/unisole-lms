@@ -841,14 +841,34 @@ export const apiSlice = createApi({
       }),
     }),
     setStudentTempPassword: builder.mutation({
-      query: (studentId: string) => ({
-        url: `/api/admin/students/${studentId}/password`,
-        method: "POST",
-      }),
+      query: (
+        arg:
+          | string
+          | {
+              studentId: string;
+              mode?: "generate" | "custom";
+              password?: string;
+              mustChangeOnFirstLogin?: boolean;
+              expiry?: "never" | "24h" | "7d";
+            }
+      ) => {
+        const studentId = typeof arg === "string" ? arg : arg.studentId;
+        const body = typeof arg === "string" ? {} : { ...arg, studentId: undefined };
+        return {
+          url: `/api/admin/students/${studentId}/password`,
+          method: "POST",
+          body,
+        };
+      },
       invalidatesTags: ["AdminStudents"],
     }),
     bulkSetStudentTempPasswords: builder.mutation({
-      query: (body: { studentIds: string[]; activeEnrolledOnly?: boolean }) => ({
+      query: (body: {
+        studentIds: string[];
+        activeEnrolledOnly?: boolean;
+        mustChangeOnFirstLogin?: boolean;
+        expiry?: "never" | "24h" | "7d";
+      }) => ({
         url: `/api/admin/students/bulk-password`,
         method: "POST",
         body,

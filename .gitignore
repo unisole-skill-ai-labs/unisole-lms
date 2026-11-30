@@ -20,21 +20,53 @@ dist-ssr
 
 # Environment variables & secrets
 .env
+.env.*
 .env.local
 .env.*.local
 !.env.example
+*.pem
+*.key
+service-account*.json
+*credentials*.json
+client_secret*.json
+
+# Database dumps & backups
+*.sql.gz
+*.dump
+*.backup
+*.bak
+backups/
+backup/*.sql
+backups/*.sql
+dumps/*.sql
+
+# Video & encoding artifacts
+output-hls/
+*-hls/
+*.m3u8
+*.mov
+*.mkv
 
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
 
-# Playwright
+# Test & scratch output
 playwright-report/
 test-results/
+e2e-screenshots/
+.playwright/
+scratch/
+tmp/
+output.txt
+*.pid
+build/
+coverage/
