@@ -10,6 +10,8 @@ import {
   Send,
   Layers,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import {
   useDeleteSmartboardNoteMutation,
@@ -26,30 +28,162 @@ import {
   TldrawSmartboardHandle,
 } from "../components/lms/TldrawSmartboardCanvas";
 
+interface ProcessedChunk {
+  index: number;
+  totalChunks: number;
+  title: string;
+  summary: string;
+  detailedExplanation: string;
+  keyPoints: string[];
+  keyTerms: string[];
+  formulaOrCode?: string;
+  workedExample?: string;
+  smartboardSteps: Array<{
+    title: string;
+    formula: string;
+    detail: string;
+    highlightLabel: string;
+  }>;
+  diagramNodes: string[];
+  contextCarryover: string;
+  wordCount: number;
+}
+
+function convertChunkToPlan(lessonTitle: string, chunk: ProcessedChunk): SmartboardPlan {
+  const nodes = (chunk.diagramNodes?.length ? chunk.diagramNodes : chunk.keyTerms).slice(0, 5);
+  const steps = (chunk.smartboardSteps || []).slice(0, 4).map((s, idx) => ({
+    title: s.title || `Step ${idx + 1}`,
+    formula: s.formula || (idx === 0 ? chunk.formulaOrCode || "" : ""),
+    detail: s.detail,
+    highlightLabel: s.highlightLabel || s.title,
+  }));
+
+  return {
+    title: `${lessonTitle} — Part ${chunk.index}/${chunk.totalChunks}: ${chunk.title}`,
+    whyItMatters: chunk.summary,
+    diagram: {
+      type: "concept_map",
+      title: chunk.title,
+      labels: nodes,
+      nodes,
+    },
+    steps:
+      steps.length > 0
+        ? steps
+        : [
+            {
+              title: chunk.title,
+              formula: chunk.formulaOrCode || "",
+              detail: chunk.detailedExplanation.slice(0, 400),
+              highlightLabel: chunk.title,
+            },
+          ],
+    tip: chunk.keyPoints?.[0] || chunk.contextCarryover || "Review key terms carefully.",
+    summary: chunk.summary,
+  };
+}
+
+function convertChunksToDeckPlan(lessonTitle: string, chunks: ProcessedChunk[]): SmartboardPlan {
+  const steps =
+    chunks.length >= 10
+      ? chunks.map((ch) => ({
+          title: `${ch.index}. ${ch.title}`,
+          formula: ch.formulaOrCode || "",
+          detail: ch.keyPoints?.length
+            ? ch.keyPoints.slice(0, 3).join(" • ")
+            : ch.summary,
+          highlightLabel: ch.title,
+          diagramNodes: (ch.diagramNodes?.length ? ch.diagramNodes : ch.keyTerms).slice(0, 4),
+        }))
+      : chunks.flatMap((ch) => {
+          const chNodes = (ch.diagramNodes?.length ? ch.diagramNodes : ch.keyTerms).slice(0, 4);
+          if (ch.smartboardSteps?.length) {
+            return ch.smartboardSteps.map((s) => ({
+              title: `[Part ${ch.index}] ${s.title}`,
+              formula: s.formula || ch.formulaOrCode || "",
+              detail: s.detail,
+              highlightLabel: s.highlightLabel || ch.title,
+              diagramNodes: chNodes,
+            }));
+          }
+          return [
+            {
+              title: `${ch.index}. ${ch.title}`,
+              formula: ch.formulaOrCode || "",
+              detail: ch.summary,
+              highlightLabel: ch.title,
+              diagramNodes: chNodes,
+            },
+          ];
+        });
+
+  const firstNodes = (chunks[0]?.diagramNodes?.length
+    ? chunks[0].diagramNodes
+    : chunks.map((c) => c.title)
+  ).slice(0, 4);
+
+  return {
+    title: lessonTitle,
+    whyItMatters: chunks[0]?.summary || "",
+    diagram: {
+      type: "concept_map",
+      title: lessonTitle,
+      labels: firstNodes,
+      nodes: firstNodes,
+    },
+    steps,
+    tip: chunks[chunks.length - 1]?.keyPoints?.[0] || "Review all sequential slides carefully.",
+    summary: chunks[chunks.length - 1]?.summary || lessonTitle,
+  };
+}
+
 function convertStudyBoardToPlan(
   lessonTitle: string,
   board: StudyBoardData
 ): SmartboardPlan {
   const steps = [
     {
-      title: "1. Core Concept",
+      title: "1. Core Idea & Prerequisites",
       formula: board.prerequisites.slice(0, 2).join(" · "),
       detail: board.big_idea,
       highlightLabel: "Core Concept",
+      diagramNodes: [
+        ...board.prerequisites.slice(0, 2),
+        ...board.sections.slice(0, 2).map((s) => s.heading),
+      ].slice(0, 4),
     },
-    ...board.sections.slice(0, 2).map((sec, idx) => ({
-      title: `${idx + 2}. ${sec.heading}`,
-      formula: "",
-      detail: sec.bullets.slice(0, 2).join(" • "),
-      highlightLabel: sec.heading,
-    })),
+    ...board.sections.map((sec, idx) => {
+      const flowNodes =
+        sec.visual?.type === "flow"
+          ? sec.visual.nodes
+          : sec.visual?.type === "timeline"
+          ? sec.visual.items.map((it) => it.label)
+          : sec.visual?.type === "table"
+          ? sec.visual.columns
+          : sec.bullets.slice(0, 3);
+      return {
+        title: `${idx + 2}. ${sec.heading}`,
+        formula: "",
+        detail: sec.bullets.slice(0, 3).join(" • "),
+        highlightLabel: sec.heading,
+        diagramNodes: flowNodes.slice(0, 4),
+      };
+    }),
     {
-      title: `${Math.min(4, board.sections.slice(0, 2).length + 2)}. Worked Example`,
+      title: `${board.sections.length + 2}. Worked Example`,
       formula: board.worked_example.answer,
-      detail: `${board.worked_example.problem} → ${board.worked_example.steps.slice(0, 2).join(" → ")}`,
+      detail: `${board.worked_example.problem} → ${board.worked_example.steps.slice(0, 3).join(" → ")}`,
       highlightLabel: "Worked Example",
+      diagramNodes: ["Problem", ...board.worked_example.steps.slice(0, 2), "Result"].slice(0, 4),
     },
-  ].slice(0, 4);
+    {
+      title: `${board.sections.length + 3}. Key Takeaways & Misconceptions`,
+      formula: board.misconceptions?.[0] ? `Myth vs Truth: ${board.misconceptions[0].truth}` : "",
+      detail: board.remember.slice(0, 3).join(" • "),
+      highlightLabel: "Summary",
+      diagramNodes: board.remember.slice(0, 4),
+    },
+  ];
 
   const firstFlow = board.sections.find((s) => s.visual?.type === "flow")?.visual as
     | { type: "flow"; nodes: string[] }
@@ -89,6 +223,11 @@ export default function SmartBoardPage() {
   const lectures = lecturesData?.lectures ?? [];
   const [selectedLessonId, setSelectedLessonId] = useState<string>("");
   const [language, setLanguage] = useState<string>("");
+  const [selectedChunkIdx, setSelectedChunkIdx] = useState<number>(0);
+
+  useEffect(() => {
+    setSelectedChunkIdx(0);
+  }, [selectedLessonId]);
 
   useEffect(() => {
     if (!selectedLessonId && lectures.length > 0) {
@@ -124,10 +263,20 @@ export default function SmartBoardPage() {
   const [savedBanner, setSavedBanner] = useState<string | null>(null);
   const [activeSavedNote, setActiveSavedNote] = useState<SmartboardPlan | null>(null);
 
+  const processedChunks = boardData?.processedChunks ?? [];
+  const activeChunk =
+    processedChunks.length > 0
+      ? processedChunks[Math.min(selectedChunkIdx, processedChunks.length - 1)]
+      : null;
+
   const learnPlan = useMemo(() => {
-    if (!boardData?.studyBoard || !activeLecture) return null;
+    if (!activeLecture) return null;
+    if (processedChunks.length > 0) {
+      return convertChunksToDeckPlan(activeLecture.lessonTitle, processedChunks);
+    }
+    if (!boardData?.studyBoard) return null;
     return convertStudyBoardToPlan(activeLecture.lessonTitle, boardData.studyBoard);
-  }, [boardData, activeLecture]);
+  }, [boardData, activeLecture, processedChunks]);
 
   const activeCanvasPlan =
     mode === "doubt"
@@ -360,14 +509,110 @@ export default function SmartBoardPage() {
               Unable to load SmartBoard for this lecture right now.
             </div>
           ) : learnView === "canvas" && learnPlan ? (
-            <TldrawSmartboardCanvas
-              ref={canvasRef}
-              plan={learnPlan}
-              onSaveNotes={handleSaveCurrentNotes}
-              onPrintNotes={handlePrint}
-              isFullscreen={isFullscreen}
-              onToggleFullscreen={() => setIsFullscreen((f) => !f)}
-            />
+            <div className="space-y-4">
+              {processedChunks.length > 0 && activeChunk && (
+                <div className="p-3.5 rounded-2xl border border-[#cbd5e1] bg-white space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#2563eb]">
+                        Sequential Lecture Chunk {activeChunk.index} of {processedChunks.length}
+                      </span>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        {activeChunk.title}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={selectedChunkIdx <= 0}
+                        onClick={() => setSelectedChunkIdx((i) => Math.max(0, i - 1))}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 disabled:opacity-40 hover:bg-slate-50 cursor-pointer"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                        Prev Chunk
+                      </button>
+                      <button
+                        type="button"
+                        disabled={selectedChunkIdx >= processedChunks.length - 1}
+                        onClick={() =>
+                          setSelectedChunkIdx((i) => Math.min(processedChunks.length - 1, i + 1))
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold disabled:opacity-40 hover:bg-blue-700 cursor-pointer"
+                      >
+                        Next Chunk
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {processedChunks.map((ch, idx) => (
+                      <button
+                        key={ch.index}
+                        type="button"
+                        onClick={() => setSelectedChunkIdx(idx)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+                          idx === selectedChunkIdx
+                            ? "bg-[#2563eb] text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {ch.index}. {ch.title}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <TldrawSmartboardCanvas
+                ref={canvasRef}
+                plan={learnPlan}
+                onSaveNotes={handleSaveCurrentNotes}
+                onPrintNotes={handlePrint}
+                isFullscreen={isFullscreen}
+                onToggleFullscreen={() => setIsFullscreen((f) => !f)}
+              />
+
+              {activeChunk && (
+                <div className="p-4 rounded-2xl border border-[#cbd5e1] bg-white space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-slate-900">
+                      Chunk {activeChunk.index} Detailed Explanation: {activeChunk.title}
+                    </h4>
+                    <span className="text-[11px] font-medium text-slate-500">
+                      {activeChunk.wordCount} words
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-slate-700 whitespace-pre-line">
+                    {activeChunk.detailedExplanation}
+                  </p>
+                  {activeChunk.keyPoints.length > 0 && (
+                    <ul className="list-disc pl-5 space-y-1 text-xs text-slate-700">
+                      {activeChunk.keyPoints.map((pt, i) => (
+                        <li key={i}>{pt}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {activeChunk.workedExample && (
+                    <div className="p-2.5 rounded-xl bg-blue-50/70 border border-blue-100 text-xs text-slate-800">
+                      <span className="font-semibold text-[#2563eb]">Example: </span>
+                      {activeChunk.workedExample}
+                    </div>
+                  )}
+                  {activeChunk.keyTerms.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {activeChunk.keyTerms.map((term, i) => (
+                        <span
+                          key={i}
+                          className="px-2 py-0.5 rounded-full bg-slate-100 text-[11px] font-medium text-slate-700"
+                        >
+                          {term}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           ) : (
             <StudyBoardRenderer
               board={boardData.studyBoard}
