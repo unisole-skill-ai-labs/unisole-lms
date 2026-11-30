@@ -314,31 +314,7 @@ registerPdfTemplate<QuizPdfPayload>("quiz", (payload) => {
     })
     .join("\n");
 
-  const markingSchemeHtml = withAnswers
-    ? `<div class="marking-heading">Marking scheme</div>
-       <table class="marking-table">
-         <thead>
-           <tr>
-             <th style="width:48px;">Q</th>
-             <th>Answer</th>
-             <th style="width:72px;">Marks</th>
-           </tr>
-         </thead>
-         <tbody>
-           ${payload.questions
-             .map(
-               (q, idx) => `<tr>
-                 <td>${idx + 1}</td>
-                 <td>(${letters[q.correctOptionIndex] || "A"}) ${renderTextWithLatex(
-                   q.options[q.correctOptionIndex] || ""
-                 )}</td>
-                 <td>1</td>
-               </tr>`
-             )
-             .join("")}
-         </tbody>
-       </table>`
-    : "";
+  const markingSchemeHtml = "";
 
   const bodyHtml = `
     <div class="pdf-header">
@@ -565,34 +541,6 @@ registerPdfTemplate<AssignmentPdfPayload>("assignment", (payload) => {
       <p style="margin:6px 0 0; font-size:9.5pt;"><strong>Submission Format:</strong> ${escapeHtml(a.submission_format)}</p>
     </div>
     ${questionsHtml}
-    <div class="question-card">
-      <div class="question-title">Deliverables &amp; Steps</div>
-      <ul style="margin:4px 0 8px; padding-left:18px;">${a.deliverables.map((d) => `<li>${renderTextWithLatex(d)}</li>`).join("")}</ul>
-      <ol style="margin:4px 0 0; padding-left:18px;">${a.steps.map((s) => `<li>${renderTextWithLatex(s)}</li>`).join("")}</ol>
-    </div>
-    <div class="marking-heading">Marking scheme</div>
-    <table class="marking-table">
-      <thead>
-        <tr>
-          <th>Criterion</th>
-          <th style="width:70px;">Weight</th>
-          <th>Performance Levels</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${a.rubric
-          .map(
-            (r) => `<tr>
-              <td style="font-weight:600;">${escapeHtml(r.criterion)}</td>
-              <td>${escapeHtml(r.weight)}%</td>
-              <td>${r.levels
-                .map((l) => `${escapeHtml(l.score)} pts: ${renderTextWithLatex(l.description)}`)
-                .join("<br/>")}</td>
-            </tr>`
-          )
-          .join("")}
-      </tbody>
-    </table>
     <div class="pdf-footer">Generated from the Unisole LMS portal</div>
   `;
 

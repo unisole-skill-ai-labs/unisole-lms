@@ -338,25 +338,6 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
                 </div>
               )}
 
-              <div className="pt-2">
-                <div className="text-xs font-bold text-blue-700 mb-1.5">Marking scheme</div>
-                <table className="w-full text-left text-[11px] border-collapse border-l-2 border-blue-600">
-                  <thead>
-                    <tr className="bg-slate-50 border-y border-slate-200">
-                      <th className="py-1.5 px-2.5 font-bold">Criterion</th>
-                      <th className="py-1.5 px-2.5 font-bold w-16">Weight</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {draft.rubric.map((r, idx) => (
-                      <tr key={idx} className="border-b border-slate-100">
-                        <td className="py-1.5 px-2.5 font-medium">{r.criterion}</td>
-                        <td className="py-1.5 px-2.5">{r.weight}%</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </div>
           ) : (
             <div className="space-y-3">
@@ -733,30 +714,6 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
                 ))}
               </div>
             )}
-
-            <div className="pt-3">
-              <div className="text-sm font-bold text-blue-700 mb-2">Marking scheme</div>
-              <table className="w-full text-left text-xs border-collapse border-l-3 border-blue-600">
-                <thead>
-                  <tr className="bg-slate-50 border-y border-slate-200">
-                    <th className="py-2 px-3 font-bold">Criterion</th>
-                    <th className="py-2 px-3 font-bold w-20">Weight</th>
-                    <th className="py-2 px-3 font-bold">Performance Levels</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {draft.rubric.map((r, idx) => (
-                    <tr key={idx} className="border-b border-slate-200">
-                      <td className="py-2 px-3 font-semibold">{r.criterion}</td>
-                      <td className="py-2 px-3">{r.weight}%</td>
-                      <td className="py-2 px-3 text-slate-600">
-                        {r.levels.map((l) => `${l.score} pts: ${l.description}`).join(" · ")}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
 
             <div className="pt-4 border-t border-slate-200 text-center text-[11px] text-slate-400">
               Generated from the Unisole LMS portal
