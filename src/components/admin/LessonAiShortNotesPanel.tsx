@@ -45,6 +45,7 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
     notesGens.find((g: any) => g.status === "DRAFT" || g.status === "PUBLISHED") ||
     latestGen;
   const inFlight = notesGens.some((g: any) => g.status === "QUEUED" || g.status === "PROCESSING");
+  const hasGenerated = notesGens.some((g: any) => g.status === "DRAFT" || g.status === "PUBLISHED");
 
   useEffect(() => {
     if (!inFlight) return;
@@ -70,6 +71,7 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
   const errText = (e: any) => e?.data?.error || e?.data?.message || e?.message || "Request failed.";
 
   const handleGenerate = async () => {
+    if (hasGenerated || inFlight) return;
     setErrorMsg(null);
     setFeedback(null);
     try {
@@ -186,11 +188,15 @@ export const LessonAiShortNotesPanel: React.FC<Props> = ({
           <button
             data-testid="ai-generate-short-notes-btn"
             type="button"
-            disabled={!hasTranscript || isGenerating || inFlight}
+            disabled={!hasTranscript || isGenerating || inFlight || hasGenerated}
             onClick={handleGenerate}
-            className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
           >
-            {isGenerating || inFlight ? "Generating..." : "Generate Short Notes"}
+            {isGenerating || inFlight
+              ? "Generating..."
+              : hasGenerated
+              ? "Already Generated"
+              : "Generate Short Notes"}
           </button>
         </div>
       </div>
