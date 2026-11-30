@@ -54,9 +54,24 @@ export function renderMarkdownToHtml(input: string): string {
 
   let text = input;
 
+  // 0. Fenced Code Blocks (```lang ... ```) — extract before inline backticks/headings
+  const codeBlocks: string[] = [];
+  text = text.replace(/```([a-zA-Z0-9_-]*)\r?\n([\s\S]*?)```/g, (_m, _lang, code) => {
+    const escaped = String(code)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .trimEnd();
+    const token = `@@CODEBLOCK_${codeBlocks.length}@@`;
+    codeBlocks.push(
+      `<pre class="my-3 p-3.5 rounded-xl bg-zinc-900 text-zinc-100 font-mono text-xs overflow-x-auto leading-relaxed"><code>${escaped}</code></pre>`
+    );
+    return `\n\n${token}\n\n`;
+  });
+
   // 1. Headings
-  text = text.replace(/^### (.*$)/gim, '<h3 class="text-base font-bold text-zinc-900 dark:text-zinc-100 mt-4 mb-2">$1</h3>');
-  text = text.replace(/^## (.*$)/gim, '<h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-5 mb-2">$1</h2>');
+  text = text.replace(/^### (.*$)/gim, '<h3 class="text-base font-bold text-zinc-900 dark:text-zinc-100 mt-5 mb-2">$1</h3>');
+  text = text.replace(/^## (.*$)/gim, '<h2 class="text-lg font-bold text-zinc-900 dark:text-zinc-100 mt-6 mb-2.5 border-b border-zinc-200 dark:border-zinc-800 pb-1">$1</h2>');
   text = text.replace(/^# (.*$)/gim, '<h1 class="text-xl font-extrabold text-zinc-900 dark:text-zinc-100 mt-6 mb-3">$1</h1>');
 
   // 2. Bold (**text** or __text__)
@@ -68,7 +83,10 @@ export function renderMarkdownToHtml(input: string): string {
   text = text.replace(/(^|[^_])_([^_]+)_([^_]|$)/g, '$1<em class="italic text-zinc-800 dark:text-zinc-200">$2</em>$3');
 
   // 4. Inline Code (`code`)
-  text = text.replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 font-mono text-xs">$1</code>');
+  text = text.replace(/`([^`]+)`/g, (_m, inner) => {
+    const escaped = String(inner).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `<code class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-indigo-600 dark:text-indigo-400 font-mono text-xs">${escaped}</code>`;
+  });
 
   // 5. Markdown Links [title](url)
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer" class="text-indigo-600 dark:text-indigo-400 underline font-medium hover:text-indigo-700">$1</a>');
@@ -114,32 +132,35 @@ export function renderMarkdownToHtml(input: string): string {
   );
 
   // 7. Bullet Lists & Numbered Lists
-  text = text.replace(/^\s*-\s+(.*$)/gim, '<li class="ml-4 list-disc text-zinc-700 dark:text-zinc-300">$1</li>');
+  text = text.replace(/^\s*-\s+(.*$)/gim, '<li class="ml-4 list-disc text-zinc-700 dark:text-zinc-300 my-0.5">$1</li>');
+  text = text.replace(/^\s*\d+\.\s+(.*$)/gim, '<li class="ml-5 list-decimal text-zinc-700 dark:text-zinc-300 my-0.5">$1</li>');
 
-  // 8. Paragraph & Line Breaks
-  if (!hasHtml) {
-    const paragraphs = text.split(/\n\n+/);
-    text = paragraphs
-      .map((p) => {
-        const trimmed = p.trim();
-        if (!trimmed) return "";
-        if (
-          trimmed.startsWith("<h1") ||
-          trimmed.startsWith("<h2") ||
-          trimmed.startsWith("<h3") ||
-          trimmed.startsWith("<li") ||
-          trimmed.startsWith("<div") ||
-          trimmed.startsWith("<table")
-        ) {
-          return trimmed.startsWith("<div") || trimmed.startsWith("<table")
-            ? trimmed
-            : trimmed.replace(/\n/g, "<br />");
-        }
-        return `<p class="mb-3">${trimmed.replace(/\n/g, "<br />")}</p>`;
-      })
-      .filter(Boolean)
-      .join("");
-  }
+  // 8. Paragraph & Line Breaks (always format paragraphs when markdown was converted)
+  const paragraphs = text.split(/\n\n+/);
+  text = paragraphs
+    .map((p) => {
+      const trimmed = p.trim();
+      if (!trimmed) return "";
+      if (
+        trimmed.startsWith("<h1") ||
+        trimmed.startsWith("<h2") ||
+        trimmed.startsWith("<h3") ||
+        trimmed.startsWith("<li") ||
+        trimmed.startsWith("<div") ||
+        trimmed.startsWith("<table") ||
+        trimmed.startsWith("@@CODEBLOCK_")
+      ) {
+        return trimmed.startsWith("<div") || trimmed.startsWith("<table") || trimmed.startsWith("@@CODEBLOCK_")
+          ? trimmed
+          : trimmed.replace(/\n/g, "<br />");
+      }
+      return `<p class="mb-3 leading-relaxed">${trimmed.replace(/\n/g, "<br />")}</p>`;
+    })
+    .filter(Boolean)
+    .join("");
+
+  // Restore fenced code blocks
+  text = text.replace(/@@CODEBLOCK_(\d+)@@/g, (_m, idx) => codeBlocks[Number(idx)] || "");
 
   return sanitizeHtml(text);
 }
