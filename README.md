@@ -1,3 +1,24 @@
+# Unisole LMS
+
+Student Learning Management System and Admin console for the Unisole EdTech platform, built with Vite 5, React 18, TypeScript, Redux Toolkit (RTK Query), and Tailwind CSS.
+
+## Getting Started
+
+```bash
+npm install
+cp .env.example .env.local   # set VITE_API_URL=http://localhost:3000 (optional locally)
+npm run dev                  # http://localhost:5174
+npm run build                # tsc --noEmit && vite build
+```
+
+## Environment Variables
+
+- `VITE_API_URL` (or `VITE_API_BASE_URL`): Base URL of `unisole-engine` (defaults to `http://localhost:3000` on localhost).
+- `VITE_WEBSITE_URL`: Public marketing/SEO site URL.
+- `VITE_ENABLE_VIDEO_UPLOAD`: Enable HLS video upload controls in the admin course studio.
+
+---
+
 # Unisole LMS Motion & Design System Tokens
 
 ## Motion Tokens & Utilities
