@@ -119,7 +119,13 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
   const extractErr = (err: any) =>
     err?.data?.error || err?.data?.message || err?.message || "AI request failed.";
 
+  const hasGenerated = useMemo(
+    () => generations.some((g) => g.status === "DRAFT" || g.status === "PUBLISHED"),
+    [generations]
+  );
+
   const handleGenerate = async () => {
+    if (hasGenerated || hasInFlight) return;
     setErrorMsg(null);
     setFeedbackMsg(null);
     try {
@@ -293,12 +299,16 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
           <button
             data-testid="ai-generate-quiz-btn"
             type="button"
-            disabled={!hasTranscript || isGenerating || hasInFlight}
+            disabled={!hasTranscript || isGenerating || hasInFlight || hasGenerated}
             onClick={handleGenerate}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            {isGenerating || hasInFlight ? "Generating..." : "Generate Quiz"}
+            {isGenerating || hasInFlight
+              ? "Generating..."
+              : hasGenerated
+              ? "Already Generated"
+              : "Generate Quiz"}
           </button>
         </div>
       </div>
