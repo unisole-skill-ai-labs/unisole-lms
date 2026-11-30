@@ -2717,7 +2717,27 @@ export default function LmsPlayerPage() {
                 </button>
               </div>
 
-              <div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950/60 p-5 sm:p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between gap-3 pb-3 border-b-2 border-[#2563eb]">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-black flex items-center justify-center p-1.5 shrink-0">
+                      <img
+                        src="/unisole-brand-logo.png"
+                        alt="Unisole"
+                        className="h-full w-full object-contain"
+                      />
+                    </div>
+                    <div>
+                      <div className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        Unisole
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {courseTitle || "Unisole LMS"} &middot; Assignment Sheet
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                   {cleanLessonTitle(selectedLesson.title)}
                 </h1>
