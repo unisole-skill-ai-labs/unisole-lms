@@ -1092,7 +1092,7 @@ export default function StudentsPage() {
                     {drawerStudent.isLocked
                       ? "Account locked due to failed attempts"
                       : drawerStudent.mustChangePassword
-                      ? "Temporary password active (must change)"
+                      ? "Password active (must change)"
                       : drawerStudent.hasPassword
                       ? "Password configured"
                       : "No password set"}
