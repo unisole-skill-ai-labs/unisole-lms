@@ -454,7 +454,7 @@ export default function StudentsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-[1600px] mx-auto font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-5 max-w-[1600px] mx-auto font-sans min-w-0 overflow-x-hidden">
       {/* ------------------------------------------------------------- */}
       {/* Header & Canonical Roster Counts                              */}
       {/* ------------------------------------------------------------- */}
@@ -470,19 +470,19 @@ export default function StudentsPage() {
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isMentor
-              ? "Your dedicated mentee roster with live activity status, coursework progress, and evaluation records."
-              : "Studio student directory: Track academic progress, manage mentor balancing, and handle allocations."}
+              ? "Your assigned mentees and course progress."
+              : "Manage enrolled students, mentor assignments, and passwords."}
           </p>
         </div>
 
         {/* Header Right Badges & CSV Export (D7) */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs font-black px-3 py-1.5 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200/70 dark:border-purple-800/60 flex items-center gap-1.5 shadow-2xs">
-            <GraduationCap className="w-4 h-4" />
+          <span className="text-xs font-semibold px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+            <GraduationCap className="w-4 h-4 text-sky-500" />
             <span>
               {isMentor
-                ? `My Mentees: ${studentsList.length}`
-                : `Enrolled Students: ${canonicalEnrolledCount || studentsList.length}`}
+                ? `${totalStudentsCount} mentees`
+                : `${totalStudentsCount} learners`}
             </span>
           </span>
 
@@ -499,92 +499,47 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* Filter Chips Bar with Live Counts (D2)                        */}
-      {/* ------------------------------------------------------------- */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
-        <button
-          onClick={() => {
-            setAssignmentFilter("ALL");
-            setStatusFilter("ALL");
-          }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-            assignmentFilter === "ALL" && statusFilter === "ALL"
-              ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-xs"
-              : "bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
-          }`}
-        >
-          All Students ({filterCounts.all})
-        </button>
-
-        {!isMentor && (
+      {/* Simple All / Unassigned toggle (Admin only) */}
+      {!isMentor && (
+        <div className="flex items-center gap-2">
           <button
+            type="button"
+            onClick={() => {
+              setAssignmentFilter("ALL");
+              setStatusFilter("ALL");
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              assignmentFilter === "ALL"
+                ? "bg-slate-900 text-white dark:bg-white dark:text-slate-950 shadow-xs"
+                : "bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
+            }`}
+          >
+            All students
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               setAssignmentFilter("UNASSIGNED");
               setStatusFilter("ALL");
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
               assignmentFilter === "UNASSIGNED"
                 ? "bg-amber-600 text-white shadow-xs"
-                : "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200/60 dark:border-amber-800/60 hover:bg-amber-100"
+                : "bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
             }`}
           >
-            <AlertCircle className="w-3.5 h-3.5" />
-            <span>Unassigned ({filterCounts.unassigned})</span>
+            Unassigned mentor
           </button>
-        )}
-
-        <button
-          onClick={() => {
-            setStatusFilter("AT_RISK");
-            setAssignmentFilter("ALL");
-          }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-            statusFilter === "AT_RISK"
-              ? "bg-rose-600 text-white shadow-xs"
-              : "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200/60 dark:border-rose-800/60 hover:bg-rose-100"
-          }`}
-        >
-          <AlertTriangle className="w-3.5 h-3.5" />
-          <span>At Risk ({filterCounts.atRisk})</span>
-        </button>
-
-        <button
-          onClick={() => {
-            setStatusFilter("INACTIVE");
-            setAssignmentFilter("ALL");
-          }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-            statusFilter === "INACTIVE"
-              ? "bg-slate-700 text-white shadow-xs"
-              : "bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
-          }`}
-        >
-          Inactive ({filterCounts.inactive})
-        </button>
-
-        <button
-          onClick={() => {
-            setStatusFilter("ON_TRACK");
-            setAssignmentFilter("ALL");
-          }}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 ${
-            statusFilter === "ON_TRACK"
-              ? "bg-emerald-600 text-white shadow-xs"
-              : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-800/60 hover:bg-emerald-100"
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>On Track ({filterCounts.onTrack})</span>
-        </button>
-      </div>
+        </div>
+      )}
 
       {/* ------------------------------------------------------------- */}
       {/* Search & Dropdown Filters Bar (D2)                            */}
       {/* ------------------------------------------------------------- */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
         {/* Search */}
-        <div className="relative flex-1 max-w-md">
+        <div className="relative flex-1 lg:max-w-md min-w-0">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
@@ -603,7 +558,7 @@ export default function StudentsPage() {
             <select
               value={selectedCourseId}
               onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+              className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer max-w-[180px] truncate"
             >
               <option value="ALL">Course: All courses</option>
               {courses.map((c: any) => (
@@ -753,12 +708,11 @@ export default function StudentsPage() {
                   className="py-3.5 px-4 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200"
                 >
                   <div className="flex items-center gap-1.5">
-                    <span>Learner</span>
+                    <span>Student</span>
                     <ArrowUpDown className="w-3 h-3 opacity-60" />
                   </div>
                 </th>
-                <th className="py-3.5 px-4">Contact</th>
-                <th className="py-3.5 px-4">Course(s)</th>
+                <th className="py-3.5 px-4">Course</th>
                 <th
                   onClick={() => {
                     setSortField("progress");
@@ -771,54 +725,28 @@ export default function StudentsPage() {
                     <ArrowUpDown className="w-3 h-3 opacity-60" />
                   </div>
                 </th>
-                <th
-                  onClick={() => {
-                    setSortField("lastActive");
-                    setSortAsc(!sortAsc);
-                  }}
-                  className="py-3.5 px-4 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span>Last Active</span>
-                    <ArrowUpDown className="w-3 h-3 opacity-60" />
-                  </div>
-                </th>
-                <th
-                  onClick={() => {
-                    setSortField("status");
-                    setSortAsc(!sortAsc);
-                  }}
-                  className="py-3.5 px-4 cursor-pointer hover:text-slate-700 dark:hover:text-slate-200"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span>Status</span>
-                    <ArrowUpDown className="w-3 h-3 opacity-60" />
-                  </div>
-                </th>
-                <th className="py-3.5 px-4">Assigned Mentor (Load)</th>
+                <th className="py-3.5 px-4">Mentor</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
               {isLoadingStudents ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="p-12 text-center text-slate-400">
+                  <td colSpan={isAdmin ? 6 : 5} className="p-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-purple-600" />
-                    <span>Loading student roster & canonical progress stats...</span>
+                    <span>Loading students...</span>
                   </td>
                 </tr>
               ) : paginatedStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 9 : 8} className="p-12 text-center text-slate-400">
-                    No enrolled students matching the selected criteria.
+                  <td colSpan={isAdmin ? 6 : 5} className="p-12 text-center text-slate-400">
+                    No students match the selected filters.
                   </td>
                 </tr>
               ) : (
                 paginatedStudents.map((st: any) => {
                   const enrolledCourses: any[] = st.enrolledCourses || [];
                   const assignedMentor = st.assignedMentor;
-                  const statusInfo = STATUS_CONFIG[st.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.ON_TRACK;
-                  const StatusIcon = statusInfo.icon;
                   const isChecked = selectedStudentIds.includes(st.id);
 
                   return (
@@ -839,10 +767,10 @@ export default function StudentsPage() {
                         </td>
                       )}
 
-                      {/* Learner: Name, Avatar, masked ID (D1, D6) */}
-                      <td className="py-4 px-4">
+                      {/* Student: Name & Email/Phone */}
+                      <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 font-bold flex items-center justify-center shrink-0 border border-purple-500/20 text-xs shadow-2xs">
+                          <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold flex items-center justify-center shrink-0 text-xs">
                             {st.avatar ? (
                               <img src={st.avatar} alt={st.name} className="w-full h-full object-cover rounded-xl" />
                             ) : (
@@ -850,144 +778,58 @@ export default function StudentsPage() {
                             )}
                           </div>
                           <div className="min-w-0">
-                            <span className="font-bold text-slate-900 dark:text-white truncate block">
+                            <span className="font-semibold text-slate-900 dark:text-white truncate block">
                               {st.name || "Student"}
                             </span>
-                            <div className="flex items-center gap-1 text-[10px] text-slate-400 font-mono mt-0.5">
-                              <span>{st.id.slice(0, 10)}</span>
-                              <button
-                                type="button"
-                                onClick={(e) => copyToClipboard(st.id, e)}
-                                className="p-0.5 hover:text-slate-600 dark:hover:text-slate-200"
-                                title="Copy ID"
-                              >
-                                <Copy className="w-2.5 h-2.5" />
-                              </button>
-                            </div>
-                            {isAdmin && (st.hasPassword || st.mustChangePassword || st.isLocked || st.isPasswordExpired) && (
-                              <div className="flex flex-wrap items-center gap-1 mt-1">
-                                {st.hasPassword && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/70 text-[10px] font-semibold">
-                                    Has password
-                                  </span>
-                                )}
-                                {st.mustChangePassword && (
-                                  <span className="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/70 text-[10px] font-semibold">
-                                    Must change
-                                  </span>
-                                )}
-                                {st.isPasswordExpired && (
-                                  <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70 text-[10px] font-semibold">
-                                    Expired
-                                  </span>
-                                )}
-                                {st.isLocked && (
-                                  <span className="px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800/70 text-[10px] font-semibold">
-                                    Locked
-                                  </span>
-                                )}
-                              </div>
-                            )}
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate block">
+                              {st.email || formatPhone(st.phone, st.id)}
+                            </span>
                           </div>
                         </div>
-                      </td>
-
-                      {/* Contact: Masked Phone & Reveal Button (D6) */}
-                      <td className="py-4 px-4 font-mono text-[11px]" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-slate-700 dark:text-slate-200">
-                            {formatPhone(st.phone, st.id)}
-                          </span>
-                          {st.phone && (
-                            <button
-                              type="button"
-                              onClick={(e) => toggleRevealPhone(st.id, e)}
-                              className="p-1 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                              title={revealedPhones[st.id] ? "Mask Phone" : "Reveal Phone"}
-                            >
-                              {revealedPhones[st.id] ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-                            </button>
-                          )}
-                        </div>
-                        {st.email && (
-                          <div className="text-[10px] text-slate-400 font-sans truncate max-w-[150px]">
-                            {st.email}
-                          </div>
-                        )}
                       </td>
 
                       {/* Enrolled Courses */}
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-4">
                         {enrolledCourses.length > 0 ? (
-                          <div className="space-y-1 max-w-[180px]">
-                            {enrolledCourses.slice(0, 2).map((c: any, idx: number) => (
-                              <div key={idx} className="flex items-center gap-1.5 truncate">
-                                <BookOpen className="w-3 h-3 text-purple-500 shrink-0" />
-                                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
-                                  {c.title}
-                                </span>
-                              </div>
-                            ))}
-                            {enrolledCourses.length > 2 && (
-                              <span className="text-[10px] font-bold text-slate-400 pl-4.5">
-                                +{enrolledCourses.length - 2} more
+                          <div className="space-y-0.5 max-w-[200px]">
+                            <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate block">
+                              {enrolledCourses[0].title}
+                            </span>
+                            {enrolledCourses.length > 1 && (
+                              <span className="text-[11px] text-slate-400">
+                                +{enrolledCourses.length - 1} more
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">No courses</span>
+                          <span className="text-xs text-slate-400">—</span>
                         )}
                       </td>
 
-                      {/* Progress % with small bar (D1) */}
-                      <td className="py-4 px-4">
+                      {/* Progress % */}
+                      <td className="py-3.5 px-4">
                         <div className="space-y-1 w-24">
-                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                            <span>{st.progressPercent || 0}%</span>
+                          <div className="text-xs font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                            {st.progressPercent || 0}%
                           </div>
                           <div className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-purple-600 rounded-full"
+                              className="h-full bg-sky-500 rounded-full"
                               style={{ width: `${st.progressPercent || 0}%` }}
                             />
                           </div>
                         </div>
                       </td>
 
-                      {/* Last Active */}
-                      <td className="py-4 px-4 text-[11px] text-slate-500 font-medium">
-                        {st.lastActiveAt ? new Date(st.lastActiveAt).toLocaleDateString([], { month: "short", day: "numeric" }) : "—"}
-                      </td>
-
-                      {/* Status (Never color alone, includes icon + label) (D1) */}
-                      <td className="py-4 px-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${statusInfo.cls}`}>
-                          <StatusIcon className="w-3 h-3" />
-                          <span>{statusInfo.label}</span>
-                        </span>
-                      </td>
-
-                      {/* Assigned Mentor with Load (D4) */}
-                      <td className="py-4 px-4">
+                      {/* Assigned Mentor */}
+                      <td className="py-3.5 px-4">
                         {assignedMentor ? (
-                          <div className="flex items-center gap-2">
-                            <div className="w-7 h-7 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold flex items-center justify-center shrink-0 border border-blue-500/20 text-[11px]">
-                              {(assignedMentor.mentorName || "M")[0].toUpperCase()}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-bold text-xs text-slate-900 dark:text-white truncate block">
-                                {assignedMentor.mentorName}
-                              </span>
-                              <span className="text-[10px] font-mono text-slate-400">
-                                {assignedMentor.activeMenteesCount || 0} active mentees
-                              </span>
-                            </div>
-                          </div>
+                          <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                            {assignedMentor.mentorName}
+                          </span>
                         ) : (
-                          // Visible Warning Badge for Unassigned (D4)
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-extrabold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800/80 shadow-2xs">
-                            <AlertCircle className="w-3.5 h-3.5" />
-                            <span>Unassigned</span>
+                          <span className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                            Unassigned
                           </span>
                         )}
                       </td>
@@ -1136,22 +978,8 @@ export default function StudentsPage() {
               </div>
             )}
 
-            {/* Academic Status Card */}
-            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070A11]/60 border border-slate-200/80 dark:border-slate-800/80 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-400">Academic Status</span>
-                {(() => {
-                  const sInfo = STATUS_CONFIG[drawerStudent.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.ON_TRACK;
-                  const SIcon = sInfo.icon;
-                  return (
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${sInfo.cls}`}>
-                      <SIcon className="w-3 h-3" />
-                      <span>{sInfo.label}</span>
-                    </span>
-                  );
-                })()}
-              </div>
-
+            {/* Course Progress Card */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070A11]/60 border border-slate-200/80 dark:border-slate-800/80 space-y-2">
               <div className="space-y-1">
                 <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300">
                   <span>Course Progress</span>
