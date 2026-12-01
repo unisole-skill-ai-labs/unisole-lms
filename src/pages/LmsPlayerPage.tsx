@@ -2628,9 +2628,15 @@ export default function LmsPlayerPage() {
                       key={q.id}
                       className="bg-slate-50 dark:bg-[#0E121B] rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-zinc-800 space-y-3"
                     >
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                        {qIdx + 1}. {q.question}
-                      </h3>
+                      <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 space-y-1.5">
+                        <div className="flex items-start gap-1.5">
+                          <span className="shrink-0">{qIdx + 1}.</span>
+                          <div
+                            className="flex-1 min-w-0 font-semibold prose prose-sm dark:prose-invert max-w-none"
+                            dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(q.question) }}
+                          />
+                        </div>
+                      </div>
 
                       <div className="space-y-2">
                         {q.options.map((opt, optIdx) => {
@@ -2658,7 +2664,10 @@ export default function LmsPlayerPage() {
                                 disabled={quizSubmitted}
                                 className="mt-0.5 accent-sky-600 cursor-pointer"
                               />
-                              <span className="flex-1">{opt}</span>
+                              <span
+                                className="flex-1 min-w-0"
+                                dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(opt) }}
+                              />
                             </label>
                           );
                         })}
@@ -2741,72 +2750,31 @@ export default function LmsPlayerPage() {
                 <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
                   {cleanLessonTitle(selectedLesson.title)}
                 </h1>
-                {(selectedLesson.instructions || selectedLesson.description) && (
-                  <div
-                    className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 prose prose-slate dark:prose-invert max-w-none"
-                    dangerouslySetInnerHTML={{
-                      __html: renderMarkdownToHtml(selectedLesson.instructions || selectedLesson.description || ""),
-                    }}
-                  />
-                )}
+                {(selectedLesson.instructions || selectedLesson.description) && (() => {
+                  const cleanTitle = cleanLessonTitle(selectedLesson.title).trim().toLowerCase();
+                  const rawBody = String(selectedLesson.instructions || selectedLesson.description || "").trim();
+                  const lines = rawBody.split(/\r?\n/);
+                  const firstHeading = lines[0]?.replace(/^#{1,6}\s*/, "").trim().toLowerCase();
+                  const dedupedBody =
+                    firstHeading && firstHeading === cleanTitle
+                      ? lines.slice(1).join("\n").trim()
+                      : rawBody;
+                  if (!dedupedBody) return null;
+                  return (
+                    <div
+                      className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-2 prose prose-slate dark:prose-invert max-w-none"
+                      dangerouslySetInnerHTML={{
+                        __html: renderMarkdownToHtml(dedupedBody),
+                      }}
+                    />
+                  );
+                })()}
               </div>
 
-              {assignmentSubmitted ? (
-                <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-500/40 text-emerald-900 dark:text-emerald-200 space-y-2">
-                  <div className="flex items-center gap-2 font-bold text-sm">
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
-                    <span>Assignment Submitted!</span>
-                  </div>
-                  <p className="text-xs opacity-90">
-                    Your deliverable has been queued for mentor evaluation. Submission URL:{" "}
-                    <a
-                      href={assignmentRepoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline font-mono text-emerald-700 dark:text-emerald-300"
-                    >
-                      {assignmentRepoUrl}
-                    </a>
-                  </p>
-                </div>
-              ) : (
-                <form onSubmit={handleAssignmentSubmit} noValidate className="space-y-4 pt-2">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Paste your submission URL
-                    </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 dark:text-slate-500">
-                        <Github className="w-4 h-4" />
-                      </div>
-                      <input
-                        type="url"
-                        disabled={assignmentSubmitting}
-                        value={assignmentRepoUrl}
-                        onChange={(e) => {
-                          setAssignmentRepoUrl(e.target.value);
-                          if (assignmentError) setAssignmentError(null);
-                        }}
-                        placeholder="https://..."
-                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-sky-500/30 bg-white dark:bg-[#070A11] text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
-                      />
-                    </div>
-                    {assignmentError && (
-                      <p role="alert" className="text-xs font-semibold text-rose-500 dark:text-rose-400">
-                        {assignmentError}
-                      </p>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={assignmentSubmitting}
-                    className="bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-slate-950 font-bold text-xs py-3 px-8 rounded-xl shadow-md transition-all cursor-pointer"
-                  >
-                    {assignmentSubmitting ? "Submitting..." : "Submit"}
-                  </button>
-                </form>
-              )}
+              <AssignmentSubmissionPanel
+                assignmentId={selectedLesson.id}
+                onSubmitted={() => markLessonComplete(selectedLesson.id)}
+              />
             </div>
           </div>
         )}

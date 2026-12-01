@@ -297,6 +297,10 @@ export const apiSlice = createApi({
     }),
 
     // ─── Admin & Mentor CMS Studio Endpoints ─────────────────────────────────────
+    getAdminSummaryLite: builder.query({
+      query: () => "/api/admin/dashboard/summary-lite",
+      providesTags: ["AdminCourses", "AdminStudents", "Submissions", "Enrollment"],
+    }),
     getAdminDashboardStats: builder.query({
       query: (arg = "Monthly") => {
         if (typeof arg === "string") {
@@ -770,6 +774,28 @@ export const apiSlice = createApi({
         params,
       }),
       providesTags: ["Submissions"],
+    }),
+    getAdminUnifiedSubmissions: builder.query({
+      query: (params) => ({
+        url: "/api/admin/submissions/unified",
+        params,
+      }),
+      providesTags: ["Submissions"],
+    }),
+    getAdminUnifiedSubmissionDetail: builder.query({
+      query: ({ assignmentId, ...params }: { assignmentId: string; [key: string]: any }) => ({
+        url: `/api/admin/submissions/unified/${encodeURIComponent(assignmentId)}`,
+        params,
+      }),
+      providesTags: ["Submissions"],
+    }),
+    reviewAssignmentUpload: builder.mutation({
+      query: ({ submissionId, reviewStatus, adminComment }) => ({
+        url: `/api/admin/submissions/assignment-uploads/${encodeURIComponent(submissionId)}/review`,
+        method: "PATCH",
+        body: { reviewStatus, adminComment },
+      }),
+      invalidatesTags: ["Submissions"],
     }),
     getAdminSubmissionActivities: builder.query({
       query: (params) => ({
@@ -1371,6 +1397,7 @@ export const {
   useGetMyEnrollmentsQuery,
 
   // Admin & Mentor hooks
+  useGetAdminSummaryLiteQuery,
   useGetAdminDashboardStatsQuery,
   useGetAdminCoursesQuery,
   useGetAdminCourseByIdQuery,
@@ -1418,6 +1445,9 @@ export const {
   useGetMentorCockpitQuery,
   useGetSubmissionsAuditQuery,
   useGetAdminSubmissionsQuery,
+  useGetAdminUnifiedSubmissionsQuery,
+  useGetAdminUnifiedSubmissionDetailQuery,
+  useReviewAssignmentUploadMutation,
   useGetAdminSubmissionActivitiesQuery,
   useGetAdminActivityDetailQuery,
   useGetAdminActivityNotSubmittedQuery,
