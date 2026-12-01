@@ -119,7 +119,7 @@ export default function AdminCoursesPage() {
       updatedAt: c.updatedAt || c.createdAt,
       modulesCount: analyticsMatch?.modulesCount ?? (c.metadata?.modulesCount || 0),
       lessonsCount: analyticsMatch?.lessonsCount ?? (c.metadata?.lessonsCount || 0),
-      enrolledCount: analyticsMatch?.enrolledCount ?? (c.metadata?.enrolledCount || 0),
+      enrolledCount: Number(c.enrolledCount ?? analyticsMatch?.enrolledCount ?? c.metadata?.enrolledCount ?? 0),
       avgCompletion: analyticsMatch?.avgCompletion ?? (c.metadata?.avgCompletion || 0),
     };
   });
@@ -158,18 +158,17 @@ export default function AdminCoursesPage() {
         <div>
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 mb-1">
             <Link to="/admin" className="hover:text-sky-500 transition-colors">
-              Studio
+              Admin
             </Link>
             <span>/</span>
-            <span className="text-slate-600 dark:text-slate-300">Course Manager</span>
+            <span className="text-slate-600 dark:text-slate-300">Courses</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
             <BookOpen className="w-6 h-6 text-sky-500" />
-            <span>Courses & Curriculum Outlines</span>
+            <span>Courses</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Manage course curriculum, configure module scheduling, track learner progression,
-            and import/export standardized learning paths.
+            Manage course content, modules, and activities.
           </p>
         </div>
 
@@ -274,7 +273,7 @@ export default function AdminCoursesPage() {
         </div>
       ) : (
         /* Course Cards Grid */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredCourses.map((course: CourseCardData, idx: number) => {
             const colors = [
               "bg-sky-500/10 text-sky-500 dark:bg-sky-500/20",
@@ -322,64 +321,15 @@ export default function AdminCoursesPage() {
                     </div>
                   )}
 
-                  {/* Course Summary */}
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5 line-clamp-2 leading-relaxed">
-                    {course.shortDescription ||
-                      course.description ||
-                      "Structured modules, interactive live workshops, and practical AI implementations."}
-                  </p>
-
-                  {/* Key Metrics Grid (Modules, Lessons, Enrolled, Avg Completion) */}
-                  <div className="grid grid-cols-4 gap-2 mt-4 p-2.5 rounded-xl bg-slate-50 dark:bg-[#070A11] border border-slate-100 dark:border-slate-800/80 text-center">
-                    <div>
-                      <div className="flex items-center justify-center gap-1 text-[10px] text-slate-400 mb-0.5 font-medium">
-                        <Layers className="w-3 h-3" />
-                        <span>Mods</span>
-                      </div>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100 font-mono">
-                        {course.modulesCount}
-                      </p>
+                  {/* Enrolled Students Only */}
+                  <div className="mt-4 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#070A11] border border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-medium">
+                      <Users className="w-4 h-4 text-sky-500" />
+                      <span>Enrolled students</span>
                     </div>
-
-                    <div>
-                      <div className="flex items-center justify-center gap-1 text-[10px] text-slate-400 mb-0.5 font-medium">
-                        <BookOpen className="w-3 h-3" />
-                        <span>Lessons</span>
-                      </div>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100 font-mono">
-                        {course.lessonsCount}
-                      </p>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-center gap-1 text-[10px] text-slate-400 mb-0.5 font-medium">
-                        <Users className="w-3 h-3" />
-                        <span>Enrolled</span>
-                      </div>
-                      <p className="text-xs font-bold text-slate-800 dark:text-slate-100 font-mono">
-                        {course.enrolledCount}
-                      </p>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-center gap-1 text-[10px] text-slate-400 mb-0.5 font-medium">
-                        <Award className="w-3 h-3" />
-                        <span>Avg</span>
-                      </div>
-                      <p className="text-xs font-bold text-sky-600 dark:text-sky-400 font-mono">
-                        {course.avgCompletion}%
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Mini Progress Bar */}
-                  <div className="mt-2.5">
-                    <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className="h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-500"
-                        style={{ width: `${Math.min(100, Math.max(2, course.avgCompletion))}%` }}
-                      />
-                    </div>
+                    <span className="text-sm font-bold text-slate-900 dark:text-white tabular-nums">
+                      {course.enrolledCount}
+                    </span>
                   </div>
                 </div>
 

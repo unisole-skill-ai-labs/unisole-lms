@@ -11,6 +11,8 @@ import {
   Clock,
   Lock,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Play,
   Calendar,
   AlertCircle,
@@ -58,6 +60,7 @@ export default function ModulePage() {
   const [recordModuleVisit] = useRecordModuleVisitMutation();
   const [markLessonProgress] = useMarkLessonProgressMutation();
   const [toggleHints, setToggleHints] = React.useState<Record<string, string>>({});
+  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>({});
   const recordedVisitRef = React.useRef<string>("");
 
   const allowCurriculumFallback = allowDevCurriculumFallback();
@@ -411,168 +414,235 @@ export default function ModulePage() {
               <span>{totalLessons} items</span>
             </div>
 
-            <div className="space-y-2.5">
-              {moduleLessons.map((lesson, idx) => {
-                const isCompleted = completedLessonIds.includes(lesson.id);
-                const isLocked = lesson.isLocked || currentModule.isLocked;
-                const playerUrl = `/learn/${pathwayId}?module=${currentModule.id}&lesson=${lesson.id}`;
-
-                let IconComponent = BookOpen;
-                let iconColor = "text-blue-500";
-                if (lesson.type === "video") {
-                  IconComponent = PlayCircle;
-                  iconColor = "text-sky-500";
-                } else if (lesson.type === "quiz") {
-                  IconComponent = FileQuestion;
-                  iconColor = "text-purple-500";
-                } else if (lesson.type === "coding_test") {
-                  IconComponent = Code2;
-                  iconColor = "text-amber-500";
-                } else if (lesson.type === "assignment") {
-                  IconComponent = ClipboardList;
-                  iconColor = "text-amber-500";
-                } else if (lesson.type === "live") {
-                  IconComponent = VideoIcon;
-                  iconColor = "text-rose-500";
+            <div className="space-y-3">
+              {(() => {
+                const isChildType = (t?: string) =>
+                  t === "quiz" || t === "assignment" || t === "coding_test";
+                type Group = { parent: (typeof moduleLessons)[number] | null; items: typeof moduleLessons };
+                const groups: Group[] = [];
+                for (const l of moduleLessons) {
+                  if (!isChildType(l.type)) {
+                    groups.push({ parent: l, items: [] });
+                  } else if (groups.length > 0 && groups[groups.length - 1].parent) {
+                    groups[groups.length - 1].items.push(l);
+                  } else {
+                    groups.push({ parent: null, items: [l] });
+                  }
                 }
 
-                let actionLabel = "Start";
-                if (isCompleted) {
-                  actionLabel = "Review";
-                } else if (lesson.type === "video") {
-                  actionLabel = "Watch";
-                } else if (lesson.type === "quiz") {
-                  actionLabel = "Take Quiz";
-                } else if (lesson.type === "coding_test" || lesson.type === "assignment") {
-                  actionLabel = "Start Lab";
-                } else if (lesson.type === "live") {
-                  actionLabel = "Join";
-                }
+                const renderActivityCard = (
+                  lesson: (typeof moduleLessons)[number],
+                  isChild = false,
+                  childCount = 0,
+                  isExpanded = false,
+                  onToggleExpand?: () => void
+                ) => {
+                  const isCompleted = completedLessonIds.includes(lesson.id);
+                  const isLocked = lesson.isLocked || currentModule.isLocked;
+                  const playerUrl = `/learn/${pathwayId}?module=${currentModule.id}&lesson=${lesson.id}`;
 
-                return (
-                  <div
-                    key={lesson.id}
-                    data-testid="activity-card"
-                    onClick={() => {
-                      if (!isLocked) navigate(playerUrl);
-                    }}
-                    className={`group flex items-center justify-between gap-3 p-3 sm:p-4 rounded-2xl border transition-all duration-150 ${
-                      isLocked
-                        ? "bg-zinc-100/50 dark:bg-zinc-900/30 border-zinc-200/60 dark:border-zinc-800/40 opacity-70 cursor-not-allowed"
-                        : isCompleted
-                        ? "bg-zinc-50/80 dark:bg-[#070D18]/60 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-2xs cursor-pointer"
-                        : "bg-white dark:bg-[#0B1120] border-zinc-200/80 dark:border-zinc-800 hover:border-blue-500/50 dark:hover:border-blue-500/50 shadow-2xs cursor-pointer active:scale-[0.99]"
-                    }`}
-                  >
-                    {/* Left: Index + Status Icon + Title + Meta */}
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                      {/* Status indicator / manual completion toggle (40px touch target) */}
-                      <div className="shrink-0 flex items-center justify-center">
+                  let IconComponent = BookOpen;
+                  let iconColor = "text-blue-500";
+                  if (lesson.type === "video") {
+                    IconComponent = PlayCircle;
+                    iconColor = "text-sky-500";
+                  } else if (lesson.type === "quiz") {
+                    IconComponent = FileQuestion;
+                    iconColor = "text-purple-500";
+                  } else if (lesson.type === "coding_test") {
+                    IconComponent = Code2;
+                    iconColor = "text-amber-500";
+                  } else if (lesson.type === "assignment") {
+                    IconComponent = ClipboardList;
+                    iconColor = "text-amber-500";
+                  } else if (lesson.type === "live") {
+                    IconComponent = VideoIcon;
+                    iconColor = "text-rose-500";
+                  }
+
+                  let actionLabel = "Start";
+                  if (isCompleted) {
+                    actionLabel = "Review";
+                  } else if (lesson.type === "video") {
+                    actionLabel = "Watch";
+                  } else if (lesson.type === "quiz") {
+                    actionLabel = "Take Quiz";
+                  } else if (lesson.type === "coding_test" || lesson.type === "assignment") {
+                    actionLabel = "Start Lab";
+                  } else if (lesson.type === "live") {
+                    actionLabel = "Join";
+                  }
+
+                  return (
+                    <div
+                      key={lesson.id}
+                      data-testid="activity-card"
+                      onClick={() => {
+                        if (!isLocked) navigate(playerUrl);
+                      }}
+                      className={`group flex items-center justify-between gap-3 ${
+                        isChild ? "p-2.5 sm:p-3 rounded-xl" : "p-3 sm:p-4 rounded-2xl"
+                      } border transition-all duration-150 ${
+                        isLocked
+                          ? "bg-zinc-100/50 dark:bg-zinc-900/30 border-zinc-200/60 dark:border-zinc-800/40 opacity-70 cursor-not-allowed"
+                          : isCompleted
+                          ? "bg-zinc-50/80 dark:bg-[#070D18]/60 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-2xs cursor-pointer"
+                          : "bg-white dark:bg-[#0B1120] border-zinc-200/80 dark:border-zinc-800 hover:border-blue-500/50 dark:hover:border-blue-500/50 shadow-2xs cursor-pointer active:scale-[0.99]"
+                      }`}
+                    >
+                      {/* Left: Status Icon + Title + Meta */}
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="shrink-0 flex items-center justify-center">
+                          {isLocked ? (
+                            <div className="w-10 h-10 flex items-center justify-center">
+                              <Lock className="w-4 h-4 text-zinc-400" />
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              data-testid={`toggle-complete-${lesson.id}`}
+                              aria-pressed={isCompleted}
+                              aria-label={
+                                isCompleted
+                                  ? `Mark ${cleanLessonTitle(lesson.title)} incomplete`
+                                  : `Mark ${cleanLessonTitle(lesson.title)} complete`
+                              }
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await markLessonProgress({
+                                    lessonId: lesson.id,
+                                    pathwayId,
+                                    isCompleted: !isCompleted,
+                                  }).unwrap();
+                                } catch (err: any) {
+                                  const msg = err?.data?.error || err?.data?.message || "Submit to complete";
+                                  setToggleHints((prev) => ({ ...prev, [lesson.id]: msg }));
+                                  setTimeout(() => {
+                                    setToggleHints((prev) => {
+                                      const copy = { ...prev };
+                                      delete copy[lesson.id];
+                                      return copy;
+                                    });
+                                  }, 3000);
+                                }
+                              }}
+                              className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
+                              title={isCompleted ? "Completed (click to untick)" : "Mark complete"}
+                            >
+                              {isCompleted ? (
+                                <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
+                              ) : (
+                                <div className="w-5 h-5 rounded-full border-2 border-zinc-300 dark:border-zinc-700" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <IconComponent className={`w-4 h-4 shrink-0 ${iconColor}`} />
+                            <h3
+                              className={`${
+                                isChild ? "text-xs sm:text-sm font-semibold" : "text-sm sm:text-base font-bold"
+                              } truncate ${
+                                isCompleted
+                                  ? "text-zinc-600 dark:text-zinc-400"
+                                  : "text-zinc-900 dark:text-zinc-100"
+                              }`}
+                            >
+                              {cleanLessonTitle(lesson.title)}
+                            </h3>
+                            {toggleHints[lesson.id] && (
+                              <span
+                                data-testid={`complete-hint-${lesson.id}`}
+                                className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md shrink-0"
+                              >
+                                {toggleHints[lesson.id]}
+                              </span>
+                            )}
+                          </div>
+                          {lesson.unlockAt && isLocked && (
+                            <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 font-medium">
+                              <span className="text-amber-600 dark:text-amber-400 font-bold">
+                                Unlocks on {formatIstDisplay(lesson.unlockAt)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Right: Drill Down/Up + Action Button */}
+                      <div className="shrink-0 flex items-center justify-end gap-2">
+                        {!isChild && childCount > 0 && onToggleExpand && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleExpand();
+                            }}
+                            aria-expanded={isExpanded}
+                            className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <span>{isExpanded ? "Drill Up" : `Drill Down (${childCount})`}</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                         {isLocked ? (
-                          <div className="w-10 h-10 flex items-center justify-center">
-                            <Lock className="w-4 h-4 text-zinc-400" />
+                          <div
+                            className="min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 font-bold text-xs flex items-center justify-center gap-1.5 select-none"
+                          >
+                            <Lock className="w-3.5 h-3.5" />
+                            <span className="hidden xs:inline">Locked</span>
                           </div>
                         ) : (
                           <button
                             type="button"
-                            data-testid={`toggle-complete-${lesson.id}`}
-                            aria-pressed={isCompleted}
-                            aria-label={
-                              isCompleted
-                                ? `Mark ${cleanLessonTitle(lesson.title)} incomplete`
-                                : `Mark ${cleanLessonTitle(lesson.title)} complete`
-                            }
-                            onClick={async (e) => {
+                            onClick={(e) => {
                               e.stopPropagation();
-                              try {
-                                await markLessonProgress({
-                                  lessonId: lesson.id,
-                                  pathwayId,
-                                  isCompleted: !isCompleted,
-                                }).unwrap();
-                              } catch (err: any) {
-                                const msg = err?.data?.error || err?.data?.message || "Submit to complete";
-                                setToggleHints((prev) => ({ ...prev, [lesson.id]: msg }));
-                                setTimeout(() => {
-                                  setToggleHints((prev) => {
-                                    const copy = { ...prev };
-                                    delete copy[lesson.id];
-                                    return copy;
-                                  });
-                                }, 3000);
-                              }
+                              navigate(playerUrl);
                             }}
-                            className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
-                            title={isCompleted ? "Completed (click to untick)" : "Mark complete"}
+                            aria-label={`${actionLabel} ${cleanLessonTitle(lesson.title)}`}
+                            className={`${
+                              isChild ? "min-h-[38px] px-3 py-1.5" : "min-h-[44px] px-3.5 sm:px-4 py-2"
+                            } rounded-xl bg-blue-600 group-hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer`}
                           >
-                            {isCompleted ? (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
-                            ) : (
-                              <div className="w-5 h-5 rounded-full border-2 border-zinc-300 dark:border-zinc-700" />
-                            )}
+                            <span>{actionLabel}</span>
+                            <Play className="w-3 h-3 fill-current" />
                           </button>
                         )}
                       </div>
-
-                      {/* Type icon & Title */}
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <IconComponent className={`w-4 h-4 shrink-0 ${iconColor}`} />
-                          <h3
-                            className={`text-sm sm:text-base font-bold truncate ${
-                              isCompleted
-                                ? "text-zinc-600 dark:text-zinc-400"
-                                : "text-zinc-900 dark:text-zinc-100"
-                            }`}
-                          >
-                            {cleanLessonTitle(lesson.title)}
-                          </h3>
-                          {toggleHints[lesson.id] && (
-                            <span
-                              data-testid={`complete-hint-${lesson.id}`}
-                              className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md shrink-0"
-                            >
-                              {toggleHints[lesson.id]}
-                            </span>
-                          )}
-                        </div>
-                        {lesson.unlockAt && isLocked && (
-                          <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 font-medium">
-                            <span className="text-amber-600 dark:text-amber-400 font-bold">
-                              Unlocks on {formatIstDisplay(lesson.unlockAt)}
-                            </span>
-                          </div>
-                        )}
-                      </div>
                     </div>
+                  );
+                };
 
-                    {/* Right: Action Button */}
-                    <div className="shrink-0 flex items-center justify-end">
-                      {isLocked ? (
-                        <div
-                          className="min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 font-bold text-xs flex items-center justify-center gap-1.5 select-none"
-                        >
-                          <Lock className="w-3.5 h-3.5" />
-                          <span className="hidden xs:inline">Locked</span>
+                return groups.map((grp, gIdx) => {
+                  if (!grp.parent) {
+                    return grp.items.map((item) => renderActivityCard(item, false));
+                  }
+                  const parentId = grp.parent.id || String(gIdx);
+                  const isExpanded = Boolean(expandedLectures[parentId]);
+                  return (
+                    <div
+                      key={parentId}
+                      className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#0B1120]/60 p-2 sm:p-2.5 space-y-2"
+                    >
+                      {renderActivityCard(grp.parent, false, grp.items.length, isExpanded, () =>
+                        setExpandedLectures((prev) => ({ ...prev, [parentId]: !prev[parentId] }))
+                      )}
+                      {grp.items.length > 0 && isExpanded && (
+                        <div className="ml-4 sm:ml-6 pl-3 border-l-2 border-blue-200 dark:border-blue-800/70 space-y-1.5">
+                          {grp.items.map((child) => renderActivityCard(child, true))}
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(playerUrl);
-                          }}
-                          aria-label={`${actionLabel} ${cleanLessonTitle(lesson.title)}`}
-                          className="min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl bg-blue-600 group-hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
-                        >
-                          <span>{actionLabel}</span>
-                          <Play className="w-3 h-3 fill-current" />
-                        </button>
                       )}
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                });
+              })()}
             </div>
           </div>
         )}
