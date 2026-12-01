@@ -5,6 +5,7 @@ import { Loader2, AlertCircle, Settings2, Check } from "lucide-react";
 interface HlsVideoPlayerProps {
   lessonId: string;
   title?: string;
+  onWatched?: () => void;
 }
 
 interface QualityOption {
@@ -34,9 +35,20 @@ function writeSavedQuality(val: "auto" | number) {
   }
 }
 
-export default function HlsVideoPlayer({ lessonId, title }: HlsVideoPlayerProps) {
+export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<any>(null);
+  const hasFiredWatchedRef = useRef(false);
+
+  useEffect(() => {
+    hasFiredWatchedRef.current = false;
+  }, [lessonId]);
+
+  const fireWatchedOnce = () => {
+    if (hasFiredWatchedRef.current) return;
+    hasFiredWatchedRef.current = true;
+    onWatched?.();
+  };
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   const [getVideoAccess, { isLoading }] = useGetLessonVideoAccessMutation();
@@ -432,6 +444,13 @@ export default function HlsVideoPlayer({ lessonId, title }: HlsVideoPlayerProps)
         controls
         playsInline
         controlsList="nodownload"
+        onEnded={fireWatchedOnce}
+        onTimeUpdate={(e) => {
+          const el = e.currentTarget;
+          if (el.duration > 0 && el.currentTime / el.duration >= 0.8) {
+            fireWatchedOnce();
+          }
+        }}
         onPlay={() => setNeedsClickToPlay(false)}
         onContextMenu={(e) => e.preventDefault()}
         className="w-full h-full object-contain"
