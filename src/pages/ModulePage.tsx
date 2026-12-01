@@ -60,7 +60,20 @@ export default function ModulePage() {
   const [recordModuleVisit] = useRecordModuleVisitMutation();
   const [markLessonProgress] = useMarkLessonProgressMutation();
   const [toggleHints, setToggleHints] = React.useState<Record<string, string>>({});
-  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>({});
+  const expandStorageKey = `unisole-expanded-lessons:${pathwayId || ""}:${moduleId || ""}`;
+  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>(() => {
+    try {
+      const raw = sessionStorage.getItem(expandStorageKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  React.useEffect(() => {
+    try {
+      sessionStorage.setItem(expandStorageKey, JSON.stringify(expandedLectures));
+    } catch {}
+  }, [expandStorageKey, expandedLectures]);
   const recordedVisitRef = React.useRef<string>("");
 
   const allowCurriculumFallback = allowDevCurriculumFallback();

@@ -2719,6 +2719,8 @@ function ChapterSection({
 
     const sourceLessonId = dragData?.lessonId || draggedItemId;
     setDraggedItemId(null);
+    setDragOverFolderId(null);
+    setDragOverItemId(null);
 
     if (!sourceLessonId || sourceLessonId === targetFolderId) return;
 
@@ -2735,6 +2737,7 @@ function ChapterSection({
         id: sourceLessonId,
         body: { content: JSON.stringify(updatedContent) },
       }).unwrap();
+      setOpenFolders((prev) => ({ ...prev, [targetFolderId]: true }));
       refetchLessons();
     } catch (err) {
       console.error("Failed to move content into lesson:", err);
@@ -3300,7 +3303,14 @@ function ChapterSection({
                       handleItemDragOver(e, item.lessonId);
                       handleFolderDropTargetOver(e, item.lessonId);
                     }}
-                    onDrop={(e) => handleItemDrop(e, item.lessonId, null)}
+                    onDrop={(e) => {
+                      const draggedItem = parsedLessons.find((l) => l.lessonId === draggedItemId);
+                      if (draggedItem && !draggedItem.isFolder && draggedItem.lessonId !== item.lessonId) {
+                        handleDropIntoFolder(e, item.lessonId);
+                      } else {
+                        handleItemDrop(e, item.lessonId, null);
+                      }
+                    }}
                     className={`rounded-xl border transition-all ${
                       isFolderDropTarget
                         ? "border-teal-500 bg-teal-500/10 shadow-sm"
