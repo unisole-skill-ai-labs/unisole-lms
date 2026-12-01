@@ -306,7 +306,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
     const totalPages = listData?.totalPages || 1;
 
     return (
-      <div className="p-6 max-w-6xl mx-auto space-y-5">
+      <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
@@ -494,7 +494,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
   const totalPages = detailData?.totalPages || 1;
 
   return (
-    <div className="p-6 max-w-6xl mx-auto space-y-5">
+    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5 min-w-0">
       <div className="flex items-center justify-between gap-4">
         <div className="space-y-1">
           <Link
@@ -631,23 +631,22 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
         )}
       </div>
 
-      {/* Review Side Panel */}
+      {/* Review Centered Modal */}
       {activeSubmission && (
-        <>
-          <div
-            className="fixed inset-0 z-40 bg-slate-950/50"
-            aria-hidden="true"
-            onClick={closeDrawer}
-          />
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6"
+          onClick={closeDrawer}
+        >
           <div
             ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Review submission"
-            className="fixed inset-y-0 right-0 z-50 w-full max-w-2xl bg-white dark:bg-[#0B1120] border-l border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
@@ -699,7 +698,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
               {/* Collapsed Instructions */}
               {assignment?.instructions && (
                 <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-3.5">
@@ -879,7 +878,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
             </div>
 
             {/* Footer actions */}
-            <div className="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-slate-50/50 dark:bg-slate-900/30">
               <button
                 type="button"
                 disabled={isSavingReview}
@@ -901,7 +900,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
               </button>
             </div>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

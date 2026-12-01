@@ -1158,8 +1158,8 @@ export default function EditCoursePage() {
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-[#070A11] text-slate-800 dark:text-slate-100 font-sans">
       {/* Top Bar */}
-      <div className="h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md px-4 md:px-6 flex items-center justify-between sticky top-0 z-30">
-        <div className="flex items-center gap-3">
+      <div className="min-h-14 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
           <Link
             to="/admin/courses"
             onClick={async (e) => {
@@ -1173,29 +1173,31 @@ export default function EditCoursePage() {
                 }
               }
             }}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0"
+            aria-label="Back to courses"
           >
             <ArrowLeft className="w-4 h-4" />
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-400">Curriculum /</span>
-            <span className="text-xs font-extrabold text-slate-900 dark:text-white truncate max-w-xs sm:max-w-md">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-xs font-semibold text-slate-400 hidden sm:inline shrink-0">Courses /</span>
+            <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
               {course?.title || "Untitled Course"}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 shrink-0">
           {/* Course mentors - Restricted to Super Admin / Admin */}
           {isAdmin && (
             <button
               type="button"
               onClick={() => setShowMentorsModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 border border-purple-200/60 dark:border-purple-800/60 rounded-xl transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 border border-purple-200/60 dark:border-purple-800/60 rounded-xl transition-all shadow-xs cursor-pointer"
               title="Manage mentors for enrolled students in this course"
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Course mentors</span>
+              <span className="hidden sm:inline">Course mentors</span>
+              <span className="sm:hidden">Mentors</span>
             </button>
           )}
 
@@ -1203,19 +1205,24 @@ export default function EditCoursePage() {
           {isAdmin && (
             <Link
               to="/enrolled"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-xl transition-all shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs font-bold text-slate-950 bg-sky-400 hover:bg-sky-300 rounded-xl transition-all shadow-xs cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5 stroke-[2.5]" />
-              <span>Student View</span>
+              <span className="hidden sm:inline">Student View</span>
+              <span className="sm:hidden">Preview</span>
             </Link>
           )}
         </div>
       </div>
 
       {/* Main Split-Screen Workspace */}
-      <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-w-0">
         {/* Left Column: Modules & Activities Outline */}
-        <div className="w-full md:w-[380px] lg:w-[420px] xl:w-[450px] shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] flex flex-col md:h-[calc(100vh-56px)] overflow-y-auto">
+        <div
+          className={`${
+            activeLessonId ? "hidden lg:flex" : "flex"
+          } w-full lg:w-[320px] xl:w-[350px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] flex-col lg:h-[calc(100vh-56px)] overflow-y-auto`}
+        >
           {/* Header & Quick Actions Toolbar */}
           <div className="p-3.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#070A11]/40 space-y-2.5">
             {/* Top Row: Section Title + Count & Primary + Add Module button */}
@@ -1381,26 +1388,51 @@ export default function EditCoursePage() {
           </div>
         </div>
 
-        {/* Right Column (70%): Lesson Editor */}
-        <div className="flex-1 flex flex-col bg-[#F8FAFC] dark:bg-[#070A11] md:h-[calc(100vh-56px)] overflow-y-auto p-4 sm:p-6 lg:p-8">
+        {/* Right Column: Activity Editor */}
+        <div
+          className={`${
+            activeLessonId ? "flex" : "hidden lg:flex"
+          } flex-1 min-w-0 flex-col bg-[#F8FAFC] dark:bg-[#070A11] lg:h-[calc(100vh-56px)] overflow-y-auto p-3 sm:p-5 lg:p-7`}
+        >
           {!activeLessonId ? (
             <div className="m-auto text-center p-8 max-w-sm space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-sky-500/10 text-sky-500 flex items-center justify-center mx-auto border border-sky-500/20">
                 <FileCode className="w-6 h-6 stroke-[2]" />
               </div>
               <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Select a lesson to edit
+                Select an activity to edit
               </h3>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Choose any lesson from the outline on the left, or add a new lesson to start writing notes, creating quizzes, or setting assignments.
+                Choose any activity from the outline on the left, or add a new one to write notes, build quizzes, or set assignments.
               </p>
             </div>
           ) : (
-            <div className="max-w-4xl mx-auto w-full bg-white dark:bg-[#0B1120] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-6 sm:p-8 shadow-2xs space-y-6">
+            <div className="max-w-4xl mx-auto w-full min-w-0 bg-white dark:bg-[#0B1120] rounded-2xl border border-slate-200/80 dark:border-slate-800/80 p-4 sm:p-6 lg:p-8 shadow-2xs space-y-5">
               {/* Lesson Details Header */}
-              <div className="space-y-4 pb-6 border-b border-slate-100 dark:border-slate-800/60">
-                <div className="flex items-center justify-end gap-4">
-                  {/* Save Action & Status (placed where Archive used to be) */}
+              <div className="space-y-4 pb-5 border-b border-slate-100 dark:border-slate-800/60">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveLessonId(null)}
+                      className="lg:hidden inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Modules</span>
+                    </button>
+                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+                      {curriculumMode === "FOLDER"
+                        ? "Folder"
+                        : curriculumMode === "PRACTICE"
+                        ? practiceType === "MCQ"
+                          ? "Quiz"
+                          : "Assignment"
+                        : curriculumMode === "TEST"
+                        ? testType.replace(/_/g, " ")
+                        : "Lecture"}
+                    </span>
+                  </div>
+                  {/* Save Action & Status */}
                   <div className="flex items-center gap-3">
                     {saveStatus === "saving" && (
                       <span className="text-slate-400 flex items-center gap-1.5 text-[11px] font-medium">
