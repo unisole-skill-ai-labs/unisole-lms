@@ -123,7 +123,7 @@ export function SingleStudentPasswordModal({ student, onClose }: SinglePasswordM
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60"
+      className="fixed inset-0 !mt-0 z-[60] flex items-center justify-center p-4 bg-black/60"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
@@ -421,7 +421,7 @@ export function BulkStudentPasswordModal({ open, selectedStudentIds, onClose }: 
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60"
+      className="fixed inset-0 !mt-0 z-[60] flex items-center justify-center p-4 bg-black/60"
       onClick={handleClose}
       role="dialog"
       aria-modal="true"
