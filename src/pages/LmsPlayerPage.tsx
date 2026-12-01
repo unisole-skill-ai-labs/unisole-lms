@@ -664,6 +664,20 @@ export default function LmsPlayerPage() {
     !isSubjectiveOrVideoTest &&
     !isAssignment;
 
+  const autoCompletedVideoRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (
+      currentView === "player" &&
+      isVideo &&
+      selectedLesson?.id &&
+      !completedLessonIds.includes(selectedLesson.id) &&
+      !autoCompletedVideoRef.current.has(selectedLesson.id)
+    ) {
+      autoCompletedVideoRef.current.add(selectedLesson.id);
+      markLessonComplete(selectedLesson.id);
+    }
+  }, [currentView, isVideo, selectedLesson?.id, completedLessonIds]);
+
   // Reset quiz state when switching lessons
   useEffect(() => {
     setQuizAnswers({});
