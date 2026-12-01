@@ -1422,7 +1422,7 @@ export default function EditCoursePage() {
                     </button>
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
                       {curriculumMode === "FOLDER"
-                        ? "Folder"
+                        ? "Lesson"
                         : curriculumMode === "PRACTICE"
                         ? practiceType === "MCQ"
                           ? "Quiz"
@@ -1528,135 +1528,8 @@ export default function EditCoursePage() {
                   )
                 )}
 
-              {/* ──────────────── MODE: FOLDER (RESOURCES CONTAINER) ──────────────── */}
-              {curriculumMode === "FOLDER" && (
-                <div className="space-y-6">
-                  <div className="p-4 rounded-2xl bg-teal-50/60 dark:bg-teal-950/20 border border-teal-200/80 dark:border-teal-800/40 flex items-start gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
-                      <FolderOpen className="w-5 h-5 stroke-[2]" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-bold text-teal-950 dark:text-teal-200">
-                        Folder / Sub-Section Container
-                      </h3>
-                      <p className="text-[11px] text-teal-800/80 dark:text-teal-300/80 mt-0.5">
-                        Use this folder to organize chapter resources, starter source code, lecture slides, downloadable cheat sheets, and supplementary notes.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* WYSIWYG Folder Notes / Instructions */}
-                  <div>
-                    <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
-                      Folder Overview & Notes (Markdown)
-                    </label>
-                    <RichEditor
-                      initialValue={contentHtml || contentMarkdown}
-                      onChange={(html) => {
-                        setContentHtml(html);
-                        setContentMarkdown(html);
-                      }}
-                      placeholder="Write guidelines, description of files in this folder, and download instructions..."
-                    />
-                  </div>
-
-                  {/* Folder Resource Files & Download Links */}
-                  <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                        <Paperclip className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                        Downloadable Assets & Resource Links ({attachments.length})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setShowAddAttachment(!showAddAttachment)}
-                        className="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
-                      >
-                        + Add File / Asset
-                      </button>
-                    </div>
-
-                    {showAddAttachment && (
-                      <div className="p-3.5 rounded-xl border border-teal-200 dark:border-teal-800/60 bg-teal-50/40 dark:bg-teal-950/20 space-y-2.5">
-                        <input
-                          type="text"
-                          placeholder="Asset Name (e.g. Starter Repo, Slide Deck, Cheatsheet PDF)..."
-                          value={newAttachmentName}
-                          onChange={(e) => setNewAttachmentName(e.target.value)}
-                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] focus:outline-none focus:ring-2 focus:ring-teal-500/40"
-                        />
-                        <input
-                          type="url"
-                          placeholder="Resource URL (e.g. https://github.com/... or Google Drive link)..."
-                          value={newAttachmentUrl}
-                          onChange={(e) => setNewAttachmentUrl(e.target.value)}
-                          className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] focus:outline-none focus:ring-2 focus:ring-teal-500/40 font-mono"
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setShowAddAttachment(false)}
-                            className="px-2.5 py-1 text-xs text-slate-500 font-semibold cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleAddAttachment}
-                            className="px-3 py-1 text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 rounded-lg shadow-xs cursor-pointer"
-                          >
-                            Add Asset
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {attachments.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic py-2">
-                        No files attached yet. Click "+ Add File / Asset" above to add starter code, slides or links.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {attachments.map((att) => (
-                          <div
-                            key={att.id}
-                            className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#070A11] group"
-                          >
-                            <div className="flex items-center gap-2 min-w-0 flex-1">
-                              <FileArchive className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
-                                  {att.name}
-                                </p>
-                                <a
-                                  href={att.url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  className="text-[10px] text-teal-600 dark:text-teal-400 truncate hover:underline font-mono block"
-                                >
-                                  {att.url}
-                                </a>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              {att.size && (
-                                <span className="text-[10px] text-slate-400">{att.size}</span>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => removeAttachment(att.id)}
-                                className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
+              {/* ──────────────── MODE: FOLDER (LESSON CONTAINER) ──────────────── */}
+              {curriculumMode === "FOLDER" && null}
 
               {/* ──────────────── MODE: LECTURE ──────────────── */}
               {curriculumMode === "LECTURE" && (
@@ -2936,9 +2809,24 @@ function ChapterSection({
       await detachLessonApi({ moduleId, lessonId }).unwrap();
       refetchLessons();
     } catch (err: any) {
+      if (err?.status === 409) {
+        const proceed = window.confirm(
+          `Warning: Students have already submitted work or progress for "${itemTitle}".\n\nDeleting this content will permanently remove it along with its student submissions. Continue?`
+        );
+        if (!proceed) return;
+        try {
+          await detachLessonApi({ moduleId, lessonId, force: true }).unwrap();
+          refetchLessons();
+          return;
+        } catch (forceErr: any) {
+          console.error("Failed to force delete lesson:", forceErr);
+          alert(forceErr?.data?.message || forceErr?.data?.error || "Failed to delete content.");
+          return;
+        }
+      }
       console.error("Failed to delete lesson:", err);
       const errMsg = err?.data?.message || err?.data?.error || "";
-      alert(errMsg || "Failed to delete activity.");
+      alert(errMsg || "Failed to delete content.");
     }
   };
 
@@ -3445,27 +3333,78 @@ function ChapterSection({
                           )}
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => onSelectLesson(item.lessonId)}
-                          className="flex items-center gap-1.5 text-left truncate flex-1 cursor-pointer"
-                        >
-                          {folderExpanded ? (
-                            <FolderOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                          ) : (
-                            <Folder className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
-                          )}
-                          <span className="text-xs font-bold text-teal-950 dark:text-teal-200 truncate">
-                            {displayTitle}
-                          </span>
-                          <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-200/60 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300 shrink-0">
-                            {childItems.length} item{childItems.length === 1 ? "" : "s"}
-                          </span>
-                        </button>
+                        {editingLessonId === item.lessonId ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleInlineRenameLesson(item.lessonId);
+                            }}
+                            className="flex items-center gap-1 flex-1 min-w-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <input
+                              type="text"
+                              maxLength={120}
+                              autoFocus
+                              value={tempLessonTitle}
+                              onChange={(e) => setTempLessonTitle(e.target.value)}
+                              className="px-2 py-0.5 text-xs rounded-lg border border-teal-300 dark:border-teal-700 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 flex-1 min-w-0"
+                            />
+                            <button
+                              type="submit"
+                              title="Save lesson title"
+                              className="p-1 rounded bg-teal-500 text-white hover:bg-teal-400 cursor-pointer shrink-0"
+                            >
+                              <Check className="w-3 h-3 stroke-[2.5]" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingLessonId(null)}
+                              title="Cancel"
+                              className="p-1 rounded text-slate-400 hover:text-slate-600 cursor-pointer shrink-0"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </form>
+                        ) : (
+                          <button
+                            type="button"
+                            data-testid={`lesson-folder-toggle-${item.lessonId}`}
+                            onClick={(e) => toggleFolder(item.lessonId, e)}
+                            className="flex items-center gap-1.5 text-left truncate flex-1 cursor-pointer"
+                          >
+                            {folderExpanded ? (
+                              <FolderOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                            ) : (
+                              <Folder className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+                            )}
+                            <span className="text-xs font-bold text-teal-950 dark:text-teal-200 truncate">
+                              {displayTitle}
+                            </span>
+                            <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-200/60 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300 shrink-0">
+                              {childItems.length} item{childItems.length === 1 ? "" : "s"}
+                            </span>
+                          </button>
+                        )}
                       </div>
 
                       {/* Lesson Actions: + Add Content, Rename & Delete */}
                       <div className="flex items-center gap-1 shrink-0">
+                        {canManageCurriculum && !item.lessonId.startsWith("unsaved_") && (
+                          <button
+                            type="button"
+                            data-testid={`rename-lesson-btn-${item.lessonId}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingLessonId(item.lessonId);
+                              setTempLessonTitle(displayTitle);
+                            }}
+                            title="Rename lesson"
+                            className="p-1 rounded text-teal-600/80 dark:text-teal-400/80 hover:text-teal-800 hover:bg-teal-100/60 dark:hover:bg-teal-900/40 cursor-pointer"
+                          >
+                            <Edit3 className="w-3 h-3 stroke-[2.2]" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           data-testid={`add-content-to-lesson-${item.lessonId}`}
