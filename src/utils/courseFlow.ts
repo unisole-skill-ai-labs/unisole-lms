@@ -96,16 +96,15 @@ export interface CourseFlowStats {
 }
 
 /**
- * Standardize module/week title to consistent "Week X: Title" naming.
+ * Return the clean module title without prepending "Week X:".
  */
 export function formatWeekTitle(rawTitle: string, index: number): string {
-  if (!rawTitle) return `Week ${index + 1}`;
+  if (!rawTitle) return `Module ${index + 1}`;
   let clean = rawTitle.trim();
   // Strip existing "Module X:", "Week X:", "W1:", "1." prefixes
   clean = clean.replace(/^(?:Module|Week|W)?\s*\d+\s*[:.-]\s*/i, "");
   clean = clean.replace(/^\d+\s*[:.-]\s*/, "").trim();
-  if (!clean) return `Week ${index + 1}`;
-  return `Week ${index + 1}: ${clean}`;
+  return clean || rawTitle.trim() || `Module ${index + 1}`;
 }
 
 /**
