@@ -93,7 +93,8 @@ export default function StudentsPage() {
   const [assignmentFilter, setAssignmentFilter] = useState<"ALL" | "ASSIGNED" | "UNASSIGNED">("ALL");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [hideTestAccounts, setHideTestAccounts] = useState(false);
+  const [hideTestAccounts, setHideTestAccounts] = useState(true);
+  const [showMoreFilters, setShowMoreFilters] = useState(false);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -148,8 +149,16 @@ export default function StudentsPage() {
   } = useGetAdminStudentsQuery({
     role: "STUDENT",
     enrolledOnly: true,
+    paginated: "true",
+    page: currentPage,
+    limit: pageSize,
+    search: search || undefined,
     courseId: selectedCourseId !== "ALL" ? selectedCourseId : undefined,
+    mentorId: selectedMentorIdFilter !== "ALL" ? selectedMentorIdFilter : undefined,
+    assigned: assignmentFilter !== "ALL" ? assignmentFilter : undefined,
+    status: statusFilter !== "ALL" ? statusFilter : undefined,
     passwordFilter: passwordFilter !== "ALL" ? passwordFilter : undefined,
+    hideTestAccounts: hideTestAccounts ? "true" : undefined,
   });
 
   const studentsList: any[] = useMemo(() => {
@@ -293,13 +302,10 @@ export default function StudentsPage() {
     };
   }, [studentsList]);
 
-  // Pagination calculation
-  const totalStudentsCount = processedStudents.length;
-  const totalPages = Math.max(1, Math.ceil(totalStudentsCount / pageSize));
-  const paginatedStudents = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return processedStudents.slice(start, start + pageSize);
-  }, [processedStudents, currentPage, pageSize]);
+  // Server-paginated totals
+  const totalStudentsCount = (rawStudentsData as any)?.total ?? studentsList.length;
+  const totalPages = (rawStudentsData as any)?.totalPages ?? Math.max(1, Math.ceil(totalStudentsCount / pageSize));
+  const paginatedStudents = studentsList;
 
   useEffect(() => {
     setCurrentPage(1);
@@ -627,21 +633,42 @@ export default function StudentsPage() {
             </div>
           )}
 
-          {/* Password Status Filter (Admin Only) */}
+          {/* More filters popover (Password Status Filter - Admin Only) */}
           {isAdmin && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 shadow-2xs">
-              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
-              <select
-                aria-label="Filter by password status"
-                value={passwordFilter}
-                onChange={(e) => setPasswordFilter(e.target.value)}
-                className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={showMoreFilters}
+                onClick={() => setShowMoreFilters((prev) => !prev)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs cursor-pointer"
               >
-                <option value="ALL">All Passwords</option>
-                <option value="HAS_PASSWORD">Has password</option>
-                <option value="MUST_CHANGE">Must change</option>
-                <option value="EXPIRED">Expired password</option>
-              </select>
+                <Filter className="w-3.5 h-3.5 text-slate-400" />
+                <span>More filters</span>
+                {passwordFilter !== "ALL" && (
+                  <span className="w-2 h-2 rounded-full bg-sky-500" />
+                )}
+              </button>
+              {showMoreFilters && (
+                <div className="absolute right-0 mt-2 w-56 p-3 rounded-xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-xl z-30 space-y-2">
+                  <label className="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                    Password status
+                  </label>
+                  <select
+                    aria-label="Filter by password status"
+                    value={passwordFilter}
+                    onChange={(e) => {
+                      setPasswordFilter(e.target.value);
+                      setCurrentPage(1);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#070A11] text-xs font-medium text-slate-700 dark:text-slate-200"
+                  >
+                    <option value="ALL">All Passwords</option>
+                    <option value="HAS_PASSWORD">Has password</option>
+                    <option value="MUST_CHANGE">Must change</option>
+                    <option value="EXPIRED">Expired password</option>
+                  </select>
+                </div>
+              )}
             </div>
           )}
 
