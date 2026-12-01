@@ -15,7 +15,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { API_BASE_URL } from "../../store/apiSlice";
+import { useDispatch } from "react-redux";
+import { API_BASE_URL, apiSlice } from "../../store/apiSlice";
 import PdfViewer from "./PdfViewer";
 
 interface SubmissionFileMeta {
@@ -144,6 +145,7 @@ export default function AssignmentSubmissionPanel({
   assignmentId,
   onSubmitted,
 }: AssignmentSubmissionPanelProps) {
+  const dispatch = useDispatch();
   const [loading, setLoading] = useState(true);
   const [submission, setSubmission] = useState<AssignmentSubmissionRecord | null>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -291,6 +293,9 @@ export default function AssignmentSubmissionPanel({
       setIsEditing(false);
       setSelectedFiles([]);
       setVideoHint(null);
+      dispatch(
+        apiSlice.util.invalidateTags(["Progress", "DashboardSummary", "Activities", "Submissions"])
+      );
       onSubmitted?.();
     } catch (err: any) {
       setErrorMsg(err?.message || "Failed to submit assignment");
