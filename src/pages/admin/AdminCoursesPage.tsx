@@ -158,18 +158,17 @@ export default function AdminCoursesPage() {
         <div>
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 mb-1">
             <Link to="/admin" className="hover:text-sky-500 transition-colors">
-              Studio
+              Admin
             </Link>
             <span>/</span>
-            <span className="text-slate-600 dark:text-slate-300">Course Manager</span>
+            <span className="text-slate-600 dark:text-slate-300">Courses</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
             <BookOpen className="w-6 h-6 text-sky-500" />
-            <span>Courses & Curriculum Outlines</span>
+            <span>Courses</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Manage course curriculum, configure module scheduling, track learner progression,
-            and import/export standardized learning paths.
+            Manage course content, modules, and activities.
           </p>
         </div>
 
@@ -274,7 +273,7 @@ export default function AdminCoursesPage() {
         </div>
       ) : (
         /* Course Cards Grid */
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-5">
           {filteredCourses.map((course: CourseCardData, idx: number) => {
             const colors = [
               "bg-sky-500/10 text-sky-500 dark:bg-sky-500/20",
@@ -330,7 +329,7 @@ export default function AdminCoursesPage() {
                   </p>
 
                   {/* Key Metrics Grid (Modules, Lessons, Enrolled, Avg Completion) */}
-                  <div className="grid grid-cols-4 gap-2 mt-4 p-2.5 rounded-xl bg-slate-50 dark:bg-[#070A11] border border-slate-100 dark:border-slate-800/80 text-center">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 p-2.5 rounded-xl bg-slate-50 dark:bg-[#070A11] border border-slate-100 dark:border-slate-800/80 text-center">
                     <div>
                       <div className="flex items-center justify-center gap-1 text-[10px] text-slate-400 mb-0.5 font-medium">
                         <Layers className="w-3 h-3" />
