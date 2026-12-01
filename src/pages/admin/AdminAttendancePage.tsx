@@ -57,6 +57,7 @@ export default function AdminAttendancePage() {
   const [newAliasTo, setNewAliasTo] = useState("");
 
   const [parsedFile, setParsedFile] = useState<ParsedAttendanceFile | null>(null);
+  const [isTitleCustomized, setIsTitleCustomized] = useState(false);
   const [markAbsentForMissing, setMarkAbsentForMissing] = useState(true);
   const [parseError, setParseError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
@@ -93,7 +94,11 @@ export default function AdminAttendancePage() {
       } else {
         throw new Error("Unsupported file format. Please upload a .csv or .pdf file.");
       }
-      setParsedFile(result);
+      setIsTitleCustomized(false);
+      setParsedFile({
+        ...result,
+        title: `Live Class — ${result.meetingDateIso}`,
+      });
     } catch (err: any) {
       setParseError(err?.message || "Failed to parse attendance file.");
     } finally {
@@ -363,7 +368,10 @@ export default function AdminAttendancePage() {
                 <input
                   type="text"
                   value={parsedFile.title}
-                  onChange={(e) => setParsedFile({ ...parsedFile, title: e.target.value })}
+                  onChange={(e) => {
+                    setIsTitleCustomized(e.target.value.trim().length > 0);
+                    setParsedFile({ ...parsedFile, title: e.target.value });
+                  }}
                   className="w-full px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
                 />
               </div>
@@ -374,7 +382,14 @@ export default function AdminAttendancePage() {
                 <input
                   type="date"
                   value={parsedFile.meetingDateIso}
-                  onChange={(e) => setParsedFile({ ...parsedFile, meetingDateIso: e.target.value })}
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    setParsedFile({
+                      ...parsedFile,
+                      meetingDateIso: nextDate,
+                      title: isTitleCustomized ? parsedFile.title : `Live Class — ${nextDate}`,
+                    });
+                  }}
                   className="w-full px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
                 />
               </div>

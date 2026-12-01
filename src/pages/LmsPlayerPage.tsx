@@ -2358,6 +2358,7 @@ export default function LmsPlayerPage() {
                         <HlsVideoPlayer
                           lessonId={selectedLesson.id}
                           title={selectedLesson?.title || "Curriculum Video"}
+                          onWatched={() => markLessonComplete(selectedLesson.id)}
                         />
                       </Suspense>
                     ) : (
