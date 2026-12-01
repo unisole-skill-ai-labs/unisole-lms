@@ -2628,9 +2628,15 @@ export default function LmsPlayerPage() {
                       key={q.id}
                       className="bg-slate-50 dark:bg-[#0E121B] rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-zinc-800 space-y-3"
                     >
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-                        {qIdx + 1}. {q.question}
-                      </h3>
+                      <div className="text-sm font-bold text-slate-900 dark:text-zinc-100 space-y-1.5">
+                        <div className="flex items-start gap-1.5">
+                          <span className="shrink-0">{qIdx + 1}.</span>
+                          <div
+                            className="flex-1 min-w-0 font-semibold prose prose-sm dark:prose-invert max-w-none"
+                            dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(q.question) }}
+                          />
+                        </div>
+                      </div>
 
                       <div className="space-y-2">
                         {q.options.map((opt, optIdx) => {
@@ -2658,7 +2664,10 @@ export default function LmsPlayerPage() {
                                 disabled={quizSubmitted}
                                 className="mt-0.5 accent-sky-600 cursor-pointer"
                               />
-                              <span className="flex-1">{opt}</span>
+                              <span
+                                className="flex-1 min-w-0"
+                                dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(opt) }}
+                              />
                             </label>
                           );
                         })}
