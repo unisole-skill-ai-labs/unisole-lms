@@ -599,7 +599,7 @@ export default function StudentsPage() {
               onChange={(e) => setSelectedCourseId(e.target.value)}
               className="bg-transparent text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
             >
-              <option value="ALL">All Enrolled Courses</option>
+              <option value="ALL">Course: All courses</option>
               {courses.map((c: any) => (
                 <option key={c.id} value={c.id}>
                   {c.title}
@@ -1212,7 +1212,7 @@ export default function StudentsPage() {
                       onClick={() => openAssignModal(drawerStudent)}
                       className="px-3.5 py-1.5 rounded-xl bg-purple-600 text-white text-xs font-bold shadow-xs cursor-pointer"
                     >
-                      Allocate Mentor Now
+                      Assign mentor now
                     </button>
                   )}
                 </div>
@@ -1513,7 +1513,7 @@ export default function StudentsPage() {
               <div className="flex items-center gap-2">
                 <UserCheck className="w-5 h-5 text-purple-600" />
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Allocate Mentor: {targetStudent.name}
+                  Assign mentor: {targetStudent.name}
                 </h3>
               </div>
               <button

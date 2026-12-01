@@ -297,6 +297,10 @@ export const apiSlice = createApi({
     }),
 
     // ─── Admin & Mentor CMS Studio Endpoints ─────────────────────────────────────
+    getAdminSummaryLite: builder.query({
+      query: () => "/api/admin/dashboard/summary-lite",
+      providesTags: ["AdminCourses", "AdminStudents", "Submissions", "Enrollment"],
+    }),
     getAdminDashboardStats: builder.query({
       query: (arg = "Monthly") => {
         if (typeof arg === "string") {
@@ -1371,6 +1375,7 @@ export const {
   useGetMyEnrollmentsQuery,
 
   // Admin & Mentor hooks
+  useGetAdminSummaryLiteQuery,
   useGetAdminDashboardStatsQuery,
   useGetAdminCoursesQuery,
   useGetAdminCourseByIdQuery,

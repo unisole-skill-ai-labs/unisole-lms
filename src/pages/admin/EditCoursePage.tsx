@@ -1186,7 +1186,7 @@ export default function EditCoursePage() {
         </div>
 
         <div className="flex items-center gap-3">
-          {/* Course Mentors & Cohort Cockpit - Restricted to Super Admin / Admin */}
+          {/* Course mentors - Restricted to Super Admin / Admin */}
           {isAdmin && (
             <button
               type="button"
@@ -1195,7 +1195,7 @@ export default function EditCoursePage() {
               title="Manage mentors for enrolled students in this course"
             >
               <Users className="w-3.5 h-3.5" />
-              <span>Course Mentors & Cohort</span>
+              <span>Course mentors</span>
             </button>
           )}
 

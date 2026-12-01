@@ -737,9 +737,9 @@ export default function CalendarPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1">
         <div>
           <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-400 mb-0.5">
-            <span>Studio Cockpit</span>
+            <span>Unisole Admin</span>
             <span>/</span>
-            <span className="text-slate-600 dark:text-slate-300">Live Schedule</span>
+            <span className="text-slate-600 dark:text-slate-300">Schedule</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
             <CalendarIcon className="w-6 h-6 text-sky-500" />
