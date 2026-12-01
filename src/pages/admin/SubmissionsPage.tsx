@@ -61,6 +61,34 @@ function isTextLikeFile(name: string, mime?: string) {
   return /\.(md|txt|json|py|js|ts|tsx|jsx|sql|csv|html|css|yml|yaml)$/.test(lower);
 }
 
+function formatInstructionsText(raw?: string | null): string {
+  const str = String(raw || "").trim();
+  if (!str) return "";
+  if (str.startsWith("{")) {
+    try {
+      const obj = JSON.parse(str);
+      if (obj && typeof obj === "object") {
+        const candidate =
+          obj.videoTest?.prompt ||
+          obj.project?.prompt ||
+          obj.subjectiveTest?.prompt ||
+          obj.contentMarkdown ||
+          obj.instructions ||
+          obj.description ||
+          "";
+        if (String(candidate).trim()) return String(candidate).trim();
+        if (obj.contentHtml) {
+          return String(obj.contentHtml).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+        }
+        return "";
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return str;
+}
+
 export default function SubmissionsPage(_props?: { initialMode?: "admin" | "student" }) {
   const { assignmentId } = useParams<{ assignmentId?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -489,9 +517,272 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
     );
   }
 
-  // ─── VIEW 2: ASSIGNMENT DETAIL + REVIEW SIDE PANEL ──────────────────────────
+  // ─── VIEW 2: ASSIGNMENT DETAIL + FULL-PAGE REVIEW ───────────────────────────
   const assignment = detailData?.assignment;
   const totalPages = detailData?.totalPages || 1;
+  const readableInstructions = formatInstructionsText(assignment?.instructions);
+
+  if (activeSubmission) {
+    return (
+      <div
+        ref={drawerRef}
+        className="p-4 sm:p-6 max-w-4xl mx-auto space-y-5 min-w-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={closeDrawer}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to student list</span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={selectedIndex === null || selectedIndex <= 0}
+              onClick={() => selectedIndex !== null && setSelectedIndex(selectedIndex - 1)}
+              aria-label="Previous submission"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] disabled:opacity-40 cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Previous</span>
+            </button>
+            <button
+              type="button"
+              disabled={selectedIndex === null || selectedIndex >= items.length - 1}
+              onClick={() => selectedIndex !== null && setSelectedIndex(selectedIndex + 1)}
+              aria-label="Next submission"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0B1120] disabled:opacity-40 cursor-pointer"
+            >
+              <span>Next</span>
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-2xs overflow-hidden">
+          <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h1 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+                  {activeSubmission.studentName}
+                </h1>
+                <span
+                  className={`px-2.5 py-0.5 text-xs font-semibold rounded-full ${
+                    activeSubmission.status === "TO_REVIEW"
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                  }`}
+                >
+                  {activeSubmission.status === "TO_REVIEW" ? "To review" : "Reviewed"}
+                </span>
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {assignment?.title || "Assignment"} · {activeSubmission.studentEmail || activeSubmission.studentPhone} · Submitted{" "}
+                {formatDateTime(activeSubmission.submittedAt)}
+              </div>
+            </div>
+          </div>
+
+          <div className="p-4 sm:p-6 space-y-5">
+            {readableInstructions && (
+              <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-3.5">
+                <summary className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                  Instructions
+                </summary>
+                <div className="mt-2 text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                  {readableInstructions}
+                </div>
+              </details>
+            )}
+
+            {activeSubmission.text && (
+              <div className="space-y-1.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Student response
+                </h2>
+                <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
+                  {linkifyText(activeSubmission.text)}
+                </div>
+              </div>
+            )}
+
+            {Array.isArray(activeSubmission.links) && activeSubmission.links.length > 0 && (
+              <div className="space-y-1.5">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Submitted links
+                </h2>
+                <ul className="space-y-1.5">
+                  {activeSubmission.links.map((lnk: any, i: number) => {
+                    const href = typeof lnk === "string" ? lnk : lnk?.url;
+                    if (!href) return null;
+                    return (
+                      <li key={i}>
+                        <a
+                          href={href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm text-sky-600 dark:text-sky-400 hover:underline break-all"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                          <span>{lnk?.label || href}</span>
+                        </a>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            {activeSubmission.mediaUrl && (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Media submission
+                </h2>
+                {/\.(mp4|webm|mov)(\?|$)/i.test(activeSubmission.mediaUrl) ? (
+                  <video src={activeSubmission.mediaUrl} controls className="w-full rounded-xl max-h-96 bg-black" />
+                ) : (
+                  <a
+                    href={activeSubmission.mediaUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm text-sky-600 dark:text-sky-400 hover:underline"
+                  >
+                    <ExternalLink className="w-4 h-4" />
+                    <span>Open submitted media</span>
+                  </a>
+                )}
+              </div>
+            )}
+
+            {Array.isArray(activeSubmission.files) && activeSubmission.files.length > 0 && (
+              <div className="space-y-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  Uploaded files
+                </h2>
+                <div className="space-y-2">
+                  {activeSubmission.files.map((f: any, idx: number) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleOpenFile(activeSubmission.id, idx, f)}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-left text-sm cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <FileText className="w-4 h-4 text-sky-500 shrink-0" />
+                        <span className="truncate font-medium text-slate-800 dark:text-slate-200">
+                          {f.originalName || `File ${idx + 1}`}
+                        </span>
+                      </span>
+                      <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold shrink-0">
+                        Preview
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {isPreviewLoading && (
+              <div className="text-xs text-slate-400">Loading file preview...</div>
+            )}
+
+            {previewFile && (
+              <div className="space-y-2">
+                {previewFile.blobUrl && previewFile.mime === "application/pdf" ? (
+                  <PdfViewer
+                    blobUrl={previewFile.blobUrl}
+                    fileName={previewFile.name}
+                    onClose={() => setPreviewFile(null)}
+                  />
+                ) : (
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold">{previewFile.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFile(null)}
+                        className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        Close preview
+                      </button>
+                    </div>
+                    {previewFile.textContent !== null && previewFile.textContent !== undefined && (
+                      <pre className="p-3 rounded-lg bg-white dark:bg-[#070A11] text-xs overflow-x-auto max-h-96">
+                        {previewFile.textContent}
+                      </pre>
+                    )}
+                    {previewFile.blobUrl && previewFile.mime.startsWith("image/") && (
+                      <img src={previewFile.blobUrl} alt={previewFile.name} className="max-h-96 rounded-lg" />
+                    )}
+                    {previewFile.blobUrl && previewFile.mime.startsWith("video/") && (
+                      <video src={previewFile.blobUrl} controls className="w-full max-h-96 rounded-lg bg-black" />
+                    )}
+                    {previewFile.blobUrl && (
+                      <a
+                        href={previewFile.blobUrl}
+                        download={previewFile.name}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:underline"
+                      >
+                        Download {previewFile.name}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <label
+                htmlFor="review-comment"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+              >
+                Review comment
+              </label>
+              <textarea
+                id="review-comment"
+                rows={3}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Optional feedback for the learner..."
+                className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070A11] text-slate-900 dark:text-white"
+              />
+            </div>
+
+            {reviewError && (
+              <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
+                {reviewError}
+              </div>
+            )}
+          </div>
+
+          <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-900/30">
+            <button
+              type="button"
+              disabled={isSavingReview}
+              onClick={() => handleMarkStatus(false)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Mark as not reviewed</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSavingReview}
+              onClick={() => handleMarkStatus(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Mark as reviewed</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5 min-w-0">
@@ -630,278 +921,6 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
           </div>
         )}
       </div>
-
-      {/* Review Centered Modal */}
-      {activeSubmission && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 md:p-6"
-          onClick={closeDrawer}
-        >
-          <div
-            ref={drawerRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Review submission"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[92vh] sm:max-h-[88vh] bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-          >
-            {/* Header */}
-            <div className="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
-                    {activeSubmission.studentName}
-                  </h2>
-                  <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${activeSubmission.status === "TO_REVIEW"
-                      ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
-                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
-                      }`}
-                  >
-                    {activeSubmission.status === "TO_REVIEW" ? "To review" : "Reviewed"}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {activeSubmission.studentEmail || activeSubmission.studentPhone} · Submitted{" "}
-                  {formatDateTime(activeSubmission.submittedAt)}
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  disabled={selectedIndex === null || selectedIndex <= 0}
-                  onClick={() => selectedIndex !== null && setSelectedIndex(selectedIndex - 1)}
-                  aria-label="Previous submission"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  disabled={selectedIndex === null || selectedIndex >= items.length - 1}
-                  onClick={() => selectedIndex !== null && setSelectedIndex(selectedIndex + 1)}
-                  aria-label="Next submission"
-                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={closeDrawer}
-                  aria-label="Close review panel"
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-              {/* Collapsed Instructions */}
-              {assignment?.instructions && (
-                <details className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 p-3.5">
-                  <summary className="text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer select-none">
-                    Instructions
-                  </summary>
-                  <div className="mt-2 text-xs text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
-                    {assignment.instructions}
-                  </div>
-                </details>
-              )}
-
-              {/* Text response */}
-              {activeSubmission.text && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Student response
-                  </h3>
-                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
-                    {linkifyText(activeSubmission.text)}
-                  </div>
-                </div>
-              )}
-
-              {/* External links */}
-              {Array.isArray(activeSubmission.links) && activeSubmission.links.length > 0 && (
-                <div className="space-y-1.5">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Submitted links
-                  </h3>
-                  <ul className="space-y-1.5">
-                    {activeSubmission.links.map((lnk: any, i: number) => {
-                      const href = typeof lnk === "string" ? lnk : lnk?.url;
-                      if (!href) return null;
-                      return (
-                        <li key={i}>
-                          <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-sm text-sky-600 dark:text-sky-400 hover:underline break-all"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            <span>{lnk?.label || href}</span>
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              )}
-
-              {/* Legacy media URL (video / file) */}
-              {activeSubmission.mediaUrl && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Media submission
-                  </h3>
-                  {/\.(mp4|webm|mov)(\?|$)/i.test(activeSubmission.mediaUrl) ? (
-                    <video src={activeSubmission.mediaUrl} controls className="w-full rounded-xl max-h-80 bg-black" />
-                  ) : (
-                    <a
-                      href={activeSubmission.mediaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-sm text-sky-600 dark:text-sky-400 hover:underline"
-                    >
-                      <ExternalLink className="w-4 h-4" />
-                      <span>Open submitted media</span>
-                    </a>
-                  )}
-                </div>
-              )}
-
-              {/* Uploaded files */}
-              {Array.isArray(activeSubmission.files) && activeSubmission.files.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                    Uploaded files
-                  </h3>
-                  <div className="space-y-2">
-                    {activeSubmission.files.map((f: any, idx: number) => (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => handleOpenFile(activeSubmission.id, idx, f)}
-                        className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-left text-sm cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2 truncate">
-                          <FileText className="w-4 h-4 text-sky-500 shrink-0" />
-                          <span className="truncate font-medium text-slate-800 dark:text-slate-200">
-                            {f.originalName || `File ${idx + 1}`}
-                          </span>
-                        </span>
-                        <span className="text-xs text-sky-600 dark:text-sky-400 font-semibold shrink-0">
-                          Preview
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {isPreviewLoading && (
-                <div className="text-xs text-slate-400">Loading file preview...</div>
-              )}
-
-              {/* File Preview */}
-              {previewFile && (
-                <div className="space-y-2">
-                  {previewFile.blobUrl && previewFile.mime === "application/pdf" ? (
-                    <PdfViewer
-                      blobUrl={previewFile.blobUrl}
-                      fileName={previewFile.name}
-                      onClose={() => setPreviewFile(null)}
-                    />
-                  ) : (
-                    <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold">{previewFile.name}</span>
-                        <button
-                          type="button"
-                          onClick={() => setPreviewFile(null)}
-                          className="text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-                        >
-                          Close preview
-                        </button>
-                      </div>
-                      {previewFile.textContent !== null && previewFile.textContent !== undefined && (
-                        <pre className="p-3 rounded-lg bg-white dark:bg-[#070A11] text-xs overflow-x-auto max-h-80">
-                          {previewFile.textContent}
-                        </pre>
-                      )}
-                      {previewFile.blobUrl && previewFile.mime.startsWith("image/") && (
-                        <img src={previewFile.blobUrl} alt={previewFile.name} className="max-h-80 rounded-lg" />
-                      )}
-                      {previewFile.blobUrl && previewFile.mime.startsWith("video/") && (
-                        <video src={previewFile.blobUrl} controls className="w-full max-h-80 rounded-lg bg-black" />
-                      )}
-                      {previewFile.blobUrl && (
-                        <a
-                          href={previewFile.blobUrl}
-                          download={previewFile.name}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-600 hover:underline"
-                        >
-                          Download {previewFile.name}
-                        </a>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Reviewer Comment */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <label
-                  htmlFor="review-comment"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
-                >
-                  Review comment
-                </label>
-                <textarea
-                  id="review-comment"
-                  rows={3}
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Optional feedback for the learner..."
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#070A11] text-slate-900 dark:text-white"
-                />
-              </div>
-
-              {reviewError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-300">
-                  {reviewError}
-                </div>
-              )}
-            </div>
-
-            {/* Footer actions */}
-            <div className="px-4 sm:px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 bg-slate-50/50 dark:bg-slate-900/30">
-              <button
-                type="button"
-                disabled={isSavingReview}
-                onClick={() => handleMarkStatus(false)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Mark as not reviewed</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isSavingReview}
-                onClick={() => handleMarkStatus(true)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 cursor-pointer"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Mark as reviewed</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

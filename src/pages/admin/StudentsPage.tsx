@@ -1070,7 +1070,7 @@ export default function StudentsPage() {
       {/* ------------------------------------------------------------- */}
       {drawerStudent && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs "
+          className="fixed inset-0 !mt-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs "
           onClick={() => setDrawerStudent(null)}
         >
           <aside
@@ -1286,7 +1286,7 @@ export default function StudentsPage() {
       {/* ------------------------------------------------------------- */}
       {unenrollModalStudent && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60 "
+          className="fixed inset-0 !mt-0 z-60 flex items-center justify-center p-4 bg-black/60 "
           onClick={() => setUnenrollModalStudent(null)}
         >
           <div
@@ -1332,7 +1332,7 @@ export default function StudentsPage() {
       {/* ------------------------------------------------------------- */}
       {bulkAssignModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 "
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 "
           onClick={() => {
             setBulkAssignModalOpen(false);
             setBulkStep("SELECT");
@@ -1529,7 +1529,7 @@ export default function StudentsPage() {
       {/* ------------------------------------------------------------- */}
       {assignModalOpen && targetStudent && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 "
+          className="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/60 "
           onClick={() => setAssignModalOpen(false)}
         >
           <div
