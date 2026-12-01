@@ -65,7 +65,7 @@ function CourseCard({ item, submissionsData }: CourseCardProps) {
   const nextItemTitle = nextItem ? cleanLessonTitle(nextItem.title) : "";
   const nextWeekTitle = courseFlow.currentWeek
     ? formatWeekTitle(courseFlow.currentWeek.title, courseFlow.currentWeekIndex || 0)
-    : `Week ${currentWeekNum}`;
+    : `Module ${currentWeekNum}`;
 
   // Next destination link - Always opens Course Overview
   const nextHref = `/learn/${pathwayId}`;
