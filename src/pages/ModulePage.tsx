@@ -11,6 +11,8 @@ import {
   Clock,
   Lock,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Play,
   Calendar,
   AlertCircle,
@@ -58,6 +60,7 @@ export default function ModulePage() {
   const [recordModuleVisit] = useRecordModuleVisitMutation();
   const [markLessonProgress] = useMarkLessonProgressMutation();
   const [toggleHints, setToggleHints] = React.useState<Record<string, string>>({});
+  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>({});
   const recordedVisitRef = React.useRef<string>("");
 
   const allowCurriculumFallback = allowDevCurriculumFallback();
@@ -427,7 +430,13 @@ export default function ModulePage() {
                   }
                 }
 
-                const renderActivityCard = (lesson: (typeof moduleLessons)[number], isChild = false) => {
+                const renderActivityCard = (
+                  lesson: (typeof moduleLessons)[number],
+                  isChild = false,
+                  childCount = 0,
+                  isExpanded = false,
+                  onToggleExpand?: () => void
+                ) => {
                   const isCompleted = completedLessonIds.includes(lesson.id);
                   const isLocked = lesson.isLocked || currentModule.isLocked;
                   const playerUrl = `/learn/${pathwayId}?module=${currentModule.id}&lesson=${lesson.id}`;
@@ -563,8 +572,26 @@ export default function ModulePage() {
                         </div>
                       </div>
 
-                      {/* Right: Action Button */}
-                      <div className="shrink-0 flex items-center justify-end">
+                      {/* Right: Drill Down/Up + Action Button */}
+                      <div className="shrink-0 flex items-center justify-end gap-2">
+                        {!isChild && childCount > 0 && onToggleExpand && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onToggleExpand();
+                            }}
+                            aria-expanded={isExpanded}
+                            className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                          >
+                            <span>{isExpanded ? "Drill Up" : `Drill Down (${childCount})`}</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            ) : (
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
                         {isLocked ? (
                           <div
                             className="min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 font-bold text-xs flex items-center justify-center gap-1.5 select-none"
@@ -597,13 +624,17 @@ export default function ModulePage() {
                   if (!grp.parent) {
                     return grp.items.map((item) => renderActivityCard(item, false));
                   }
+                  const parentId = grp.parent.id || String(gIdx);
+                  const isExpanded = Boolean(expandedLectures[parentId]);
                   return (
                     <div
-                      key={grp.parent.id || gIdx}
+                      key={parentId}
                       className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#0B1120]/60 p-2 sm:p-2.5 space-y-2"
                     >
-                      {renderActivityCard(grp.parent, false)}
-                      {grp.items.length > 0 && (
+                      {renderActivityCard(grp.parent, false, grp.items.length, isExpanded, () =>
+                        setExpandedLectures((prev) => ({ ...prev, [parentId]: !prev[parentId] }))
+                      )}
+                      {grp.items.length > 0 && isExpanded && (
                         <div className="ml-4 sm:ml-6 pl-3 border-l-2 border-blue-200 dark:border-blue-800/70 space-y-1.5">
                           {grp.items.map((child) => renderActivityCard(child, true))}
                         </div>
