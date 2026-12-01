@@ -618,8 +618,8 @@ export const apiSlice = createApi({
       },
     }),
     detachAdminModuleLesson: builder.mutation({
-      query: ({ moduleId, lessonId }) => ({
-        url: `/api/admin/modules/${moduleId}/lessons/${lessonId}`,
+      query: ({ moduleId, lessonId, force }: { moduleId: string; lessonId: string; force?: boolean }) => ({
+        url: `/api/admin/modules/${moduleId}/lessons/${lessonId}${force ? "?force=true" : ""}`,
         method: "DELETE",
       }),
       invalidatesTags: (_res, _err, { moduleId, lessonId }) => [

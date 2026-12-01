@@ -60,7 +60,20 @@ export default function ModulePage() {
   const [recordModuleVisit] = useRecordModuleVisitMutation();
   const [markLessonProgress] = useMarkLessonProgressMutation();
   const [toggleHints, setToggleHints] = React.useState<Record<string, string>>({});
-  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>({});
+  const expandStorageKey = `unisole-expanded-lessons:${pathwayId || ""}:${moduleId || ""}`;
+  const [expandedLectures, setExpandedLectures] = React.useState<Record<string, boolean>>(() => {
+    try {
+      const raw = sessionStorage.getItem(expandStorageKey);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  React.useEffect(() => {
+    try {
+      sessionStorage.setItem(expandStorageKey, JSON.stringify(expandedLectures));
+    } catch {}
+  }, [expandStorageKey, expandedLectures]);
   const recordedVisitRef = React.useRef<string>("");
 
   const allowCurriculumFallback = allowDevCurriculumFallback();
@@ -165,7 +178,15 @@ export default function ModulePage() {
               (l.unlockAt && new Date(l.unlockAt).getTime() > Date.now())
             );
 
-            const resolvedType = isLive
+            const isFolder =
+              cType === "FOLDER" ||
+              curMode === "FOLDER" ||
+              l.category === "FOLDER" ||
+              l.type === "folder";
+
+            const resolvedType = isFolder
+              ? ("folder" as const)
+              : isLive
               ? ("live" as const)
               : isVideo
               ? ("video" as const)
@@ -179,10 +200,11 @@ export default function ModulePage() {
 
             return {
               id: String(l.id || `les-${lIdx}`),
-              title: l.title || `Activity ${lIdx + 1}`,
+              title: l.title || `Content ${lIdx + 1}`,
               duration: "",
-              type: resolvedType,
-              category: curMode || (isVideo ? "LECTURE" : isQuiz || isCoding ? "PRACTICE" : "READING"),
+              type: resolvedType as any,
+              category: isFolder ? "FOLDER" : curMode || (isVideo ? "LECTURE" : isQuiz || isCoding ? "PRACTICE" : "READING"),
+              folderId: parsedContent?.folderId || l.folderId || null,
               unlockAt: l.unlockAt || null,
               lockAt: l.lockAt || null,
               isLocked: isLessonLocked,
@@ -284,8 +306,9 @@ export default function ModulePage() {
 
   const courseTitle = pathwayData?.pathway?.title || canonical.title || "Course Curriculum";
   const moduleLessons = currentModule.items || [];
-  const totalLessons = moduleLessons.length;
-  const completedCount = moduleLessons.filter((l) => completedLessonIds.includes(l.id)).length;
+  const trackableLessons = moduleLessons.filter((l: any) => l.type !== "folder" && l.category !== "FOLDER");
+  const totalLessons = trackableLessons.length;
+  const completedCount = trackableLessons.filter((l) => completedLessonIds.includes(l.id)).length;
   const progressPercent = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 
   return (
@@ -407,10 +430,10 @@ export default function ModulePage() {
             </div>
           </div>
         ) : (
-          /* Ordered List of Module Activities */
+          /* Ordered List of Module Lessons & Content */
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs font-bold text-zinc-500 uppercase tracking-wider px-1">
-              <span>Curriculum Activities</span>
+              <span>Lessons & Content</span>
               <span>{totalLessons} items</span>
             </div>
 
@@ -418,12 +441,36 @@ export default function ModulePage() {
               {(() => {
                 const isChildType = (t?: string) =>
                   t === "quiz" || t === "assignment" || t === "coding_test";
+                const isFolderItem = (l: any) => l?.type === "folder" || l?.category === "FOLDER";
                 type Group = { parent: (typeof moduleLessons)[number] | null; items: typeof moduleLessons };
-                const groups: Group[] = [];
+
+                const folderChildrenMap: Record<string, typeof moduleLessons> = {};
+                const folderIds = new Set<string>();
                 for (const l of moduleLessons) {
-                  if (!isChildType(l.type)) {
+                  if (isFolderItem(l)) {
+                    folderIds.add(l.id);
+                    folderChildrenMap[l.id] = [];
+                  }
+                }
+                for (const l of moduleLessons as any[]) {
+                  if (!isFolderItem(l) && l.folderId && folderIds.has(l.folderId)) {
+                    folderChildrenMap[l.folderId].push(l);
+                  }
+                }
+
+                const groups: Group[] = [];
+                for (const l of moduleLessons as any[]) {
+                  if (isFolderItem(l)) {
+                    groups.push({ parent: l, items: folderChildrenMap[l.id] || [] });
+                  } else if (l.folderId && folderIds.has(l.folderId)) {
+                    continue;
+                  } else if (!isChildType(l.type)) {
                     groups.push({ parent: l, items: [] });
-                  } else if (groups.length > 0 && groups[groups.length - 1].parent) {
+                  } else if (
+                    groups.length > 0 &&
+                    groups[groups.length - 1].parent &&
+                    !isFolderItem(groups[groups.length - 1].parent)
+                  ) {
                     groups[groups.length - 1].items.push(l);
                   } else {
                     groups.push({ parent: null, items: [l] });
@@ -435,15 +482,23 @@ export default function ModulePage() {
                   isChild = false,
                   childCount = 0,
                   isExpanded = false,
-                  onToggleExpand?: () => void
+                  onToggleExpand?: () => void,
+                  derivedCompleted?: boolean
                 ) => {
-                  const isCompleted = completedLessonIds.includes(lesson.id);
+                  const isFolder = isFolderItem(lesson);
+                  const isCompleted =
+                    derivedCompleted !== undefined
+                      ? derivedCompleted
+                      : completedLessonIds.includes(lesson.id);
                   const isLocked = lesson.isLocked || currentModule.isLocked;
                   const playerUrl = `/learn/${pathwayId}?module=${currentModule.id}&lesson=${lesson.id}`;
 
                   let IconComponent = BookOpen;
                   let iconColor = "text-blue-500";
-                  if (lesson.type === "video") {
+                  if (isFolder) {
+                    IconComponent = BookOpen;
+                    iconColor = "text-teal-500";
+                  } else if (lesson.type === "video") {
                     IconComponent = PlayCircle;
                     iconColor = "text-sky-500";
                   } else if (lesson.type === "quiz") {
@@ -476,9 +531,21 @@ export default function ModulePage() {
                   return (
                     <div
                       key={lesson.id}
-                      data-testid="activity-card"
+                      data-testid={isFolder ? `lesson-accordion-${lesson.id}` : "activity-card"}
                       onClick={() => {
-                        if (!isLocked) navigate(playerUrl);
+                        if (isLocked) return;
+                        if (isFolder && onToggleExpand) {
+                          onToggleExpand();
+                          return;
+                        }
+                        if (lesson.type === "video" && !isCompleted) {
+                          markLessonProgress({
+                            lessonId: lesson.id,
+                            pathwayId,
+                            isCompleted: true,
+                          }).catch(() => {});
+                        }
+                        navigate(playerUrl);
                       }}
                       className={`group flex items-center justify-between gap-3 ${
                         isChild ? "p-2.5 sm:p-3 rounded-xl" : "p-3 sm:p-4 rounded-2xl"
@@ -509,6 +576,10 @@ export default function ModulePage() {
                               }
                               onClick={async (e) => {
                                 e.stopPropagation();
+                                if (isFolder) {
+                                  onToggleExpand?.();
+                                  return;
+                                }
                                 try {
                                   await markLessonProgress({
                                     lessonId: lesson.id,
@@ -528,7 +599,15 @@ export default function ModulePage() {
                                 }
                               }}
                               className="w-10 h-10 -ml-1 rounded-full flex items-center justify-center hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
-                              title={isCompleted ? "Completed (click to untick)" : "Mark complete"}
+                              title={
+                                isFolder
+                                  ? isCompleted
+                                    ? "All content completed"
+                                    : "Expand lesson"
+                                  : isCompleted
+                                  ? "Completed (click to untick)"
+                                  : "Mark complete"
+                              }
                             >
                               {isCompleted ? (
                                 <CheckCircle2 className="w-5 h-5 text-emerald-500 fill-emerald-500/10" />
@@ -572,48 +651,50 @@ export default function ModulePage() {
                         </div>
                       </div>
 
-                      {/* Right: Drill Down/Up + Action Button */}
+                      {/* Right: Plain item count / lock state (no action or dropdown buttons) */}
                       <div className="shrink-0 flex items-center justify-end gap-2">
-                        {!isChild && childCount > 0 && onToggleExpand && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleExpand();
-                            }}
+                        {isFolder ? (
+                          <span
                             aria-expanded={isExpanded}
-                            className="min-h-[38px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 font-semibold text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400 select-none"
                           >
-                            <span>{isExpanded ? "Drill Up" : `Drill Down (${childCount})`}</span>
-                            {isExpanded ? (
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            ) : (
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        )}
-                        {isLocked ? (
-                          <div
-                            className="min-h-[44px] px-3 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 font-bold text-xs flex items-center justify-center gap-1.5 select-none"
-                          >
-                            <Lock className="w-3.5 h-3.5" />
-                            <span className="hidden xs:inline">Locked</span>
-                          </div>
+                            <span>{childCount} {childCount === 1 ? "item" : "items"}</span>
+                            <ChevronDown
+                              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                isExpanded ? "rotate-180" : ""
+                              }`}
+                            />
+                          </span>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              navigate(playerUrl);
-                            }}
-                            aria-label={`${actionLabel} ${cleanLessonTitle(lesson.title)}`}
-                            className={`${
-                              isChild ? "min-h-[38px] px-3 py-1.5" : "min-h-[44px] px-3.5 sm:px-4 py-2"
-                            } rounded-xl bg-blue-600 group-hover:bg-blue-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer`}
-                          >
-                            <span>{actionLabel}</span>
-                            <Play className="w-3 h-3 fill-current" />
-                          </button>
+                          <>
+                            {!isChild && childCount > 0 && onToggleExpand && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onToggleExpand();
+                                }}
+                                aria-expanded={isExpanded}
+                                aria-label={isExpanded ? "Collapse lesson content" : "Expand lesson content"}
+                                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 px-1.5 py-1 cursor-pointer"
+                              >
+                                <span>{childCount} {childCount === 1 ? "item" : "items"}</span>
+                                <ChevronDown
+                                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                    isExpanded ? "rotate-180" : ""
+                                  }`}
+                                />
+                              </button>
+                            )}
+                            {isLocked && (
+                              <div
+                                className="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 font-semibold text-xs flex items-center justify-center gap-1 select-none"
+                              >
+                                <Lock className="w-3.5 h-3.5" />
+                                <span className="hidden xs:inline">Locked</span>
+                              </div>
+                            )}
+                          </>
                         )}
                       </div>
                     </div>
@@ -626,17 +707,37 @@ export default function ModulePage() {
                   }
                   const parentId = grp.parent.id || String(gIdx);
                   const isExpanded = Boolean(expandedLectures[parentId]);
+                  const isFolder = isFolderItem(grp.parent);
+                  const derivedCompleted = isFolder
+                    ? grp.items.length > 0
+                      ? grp.items.every((c) => completedLessonIds.includes(c.id))
+                      : completedLessonIds.includes(grp.parent.id)
+                    : undefined;
+
                   return (
                     <div
                       key={parentId}
-                      className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#0B1120]/60 p-2 sm:p-2.5 space-y-2"
+                      className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#0B1120]/60 p-2 sm:p-2.5 space-y-1"
                     >
-                      {renderActivityCard(grp.parent, false, grp.items.length, isExpanded, () =>
-                        setExpandedLectures((prev) => ({ ...prev, [parentId]: !prev[parentId] }))
+                      {renderActivityCard(
+                        grp.parent,
+                        false,
+                        grp.items.length,
+                        isExpanded,
+                        () => setExpandedLectures((prev) => ({ ...prev, [parentId]: !prev[parentId] })),
+                        derivedCompleted
                       )}
-                      {grp.items.length > 0 && isExpanded && (
-                        <div className="ml-4 sm:ml-6 pl-3 border-l-2 border-blue-200 dark:border-blue-800/70 space-y-1.5">
-                          {grp.items.map((child) => renderActivityCard(child, true))}
+                      {grp.items.length > 0 && (
+                        <div
+                          className={`grid transition-all duration-200 ease-out ${
+                            isExpanded ? "grid-rows-[1fr] opacity-100 pt-1.5" : "grid-rows-[0fr] opacity-0"
+                          }`}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="ml-4 sm:ml-6 pl-3 border-l-2 border-blue-200 dark:border-blue-800/70 space-y-1.5 pb-1">
+                              {grp.items.map((child) => renderActivityCard(child, true))}
+                            </div>
+                          </div>
                         </div>
                       )}
                     </div>
