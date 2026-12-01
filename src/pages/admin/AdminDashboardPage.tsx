@@ -1,279 +1,186 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useSelector } from "react-redux";
-import {
-  BookOpen,
-  ClipboardCheck,
-  Users,
-  ChevronRight,
-  Award,
-  CheckCircle2,
-  Calendar,
-  GraduationCap,
-  Clock,
-  AlertCircle,
-  Inbox,
-} from "lucide-react";
-import { useGetAdminCoursesQuery } from "../../store/apiSlice";
-import { useAdminAnalytics } from "../../hooks/useAdminAnalytics";
+import { ClipboardCheck, Users, BookOpen, ArrowRight, Clock } from "lucide-react";
+import { useGetAdminSummaryLiteQuery } from "../../store/apiSlice";
+
+function formatRelativeTime(iso?: string) {
+  if (!iso) return "Just now";
+  const ts = new Date(iso).getTime();
+  if (Number.isNaN(ts)) return "";
+  const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  if (diffMin < 1) return "Just now";
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return new Date(iso).toLocaleDateString();
+}
 
 export default function AdminDashboardPage() {
   const { user } = useSelector((state: any) => state.auth);
+  const allRoles: string[] = Array.from(
+    new Set(
+      [
+        user?.role,
+        ...(Array.isArray(user?.roles) ? user.roles : []),
+        ...(Array.isArray(user?.metadata?.roles) ? user.metadata.roles : []),
+      ]
+        .filter(Boolean)
+        .map((r: string) => String(r).toUpperCase())
+    )
+  );
 
-  const userRole = (user?.role || "").toUpperCase();
-  const metaRoles: string[] = Array.isArray(user?.metadata?.roles)
-    ? user.metadata.roles.map((r: any) => String(r).toUpperCase())
-    : [];
-  const allRoles = [userRole, ...metaRoles];
   const isAdmin = allRoles.includes("SUPER_ADMIN") || allRoles.includes("ADMIN");
-  const isCourseManager =
-    isAdmin ||
+  const isMentor = allRoles.includes("MENTOR");
+  const isCourseOrProgramManager =
     allRoles.includes("COURSE_MANAGER") ||
     allRoles.includes("PROGRAM_MANAGER") ||
     allRoles.includes("COURSE_AUTHOR");
-  const isMentor = !isCourseManager && allRoles.includes("MENTOR");
 
-  // Course Scope State
-  const [selectedCourseId, setSelectedCourseId] = useState<string>("ALL");
-
-  // Shared Admin Analytics Hook
-  const {
-    summary,
-    needsAttention,
-    highlightCards,
-    isLoading: analyticsLoading,
-  } = useAdminAnalytics({
-    period: "Monthly",
-    courseId: selectedCourseId,
-  });
-
-  const { data: courses = [] } = useGetAdminCoursesQuery(undefined);
-
-  if (!isAdmin) {
-    if (isCourseManager) {
-      return <Navigate to="/admin/courses" replace />;
-    }
-    if (isMentor) {
-      return <Navigate to="/admin/submissions" replace />;
-    }
+  // Program Manager / Course Manager without Admin or Mentor role keep their /admin/courses landing
+  if (!isAdmin && !isMentor && isCourseOrProgramManager) {
     return <Navigate to="/admin/courses" replace />;
   }
 
+  const { data: res, isLoading } = useGetAdminSummaryLiteQuery(undefined, {
+    skip: !isAdmin && !isMentor,
+  });
+  const summary = res?.data || {
+    toReview: 0,
+    totalLearners: 0,
+    activeCourses: 0,
+    latestSubmissions: [],
+  };
+
+  const statCards = [
+    {
+      label: "To review",
+      value: summary.toReview,
+      to: "/admin/submissions?status=NOT_REVIEWED",
+      icon: ClipboardCheck,
+      accent: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10",
+      hint: isMentor && !isAdmin ? "Your mentees' pending work" : "Submissions awaiting review",
+    },
+    {
+      label: "Total learners",
+      value: summary.totalLearners,
+      to: "/admin/students",
+      icon: Users,
+      accent: "text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-500/10",
+      hint: isMentor && !isAdmin ? "Active assigned mentees" : "Enrolled learners",
+    },
+    {
+      label: "Active courses",
+      value: summary.activeCourses,
+      to: isAdmin ? "/admin/courses" : "/admin/students",
+      icon: BookOpen,
+      accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10",
+      hint: isMentor && !isAdmin ? "Courses your mentees are taking" : "Published courses",
+    },
+  ];
+
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1600px] mx-auto font-sans">
-      {/* ------------------------------------------------------------- */}
-      {/* Top Header & Course Selector Filter (A7)                       */}
-      {/* ------------------------------------------------------------- */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80 dark:border-slate-800/80">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-            Admin Overview
-          </h1>
-        </div>
-
-        {/* Course Scoping Dropdown (A7: Scopes every metric on page) */}
-        <div className="flex items-center gap-2 bg-white dark:bg-[#0B1120] px-3.5 py-2 rounded-xl border border-slate-200/80 dark:border-slate-800 text-xs shadow-2xs self-start sm:self-auto">
-          <BookOpen className="w-4 h-4 text-purple-600 shrink-0" />
-          <span className="text-slate-400 font-semibold">Scope:</span>
-          <select
-            value={selectedCourseId}
-            onChange={(e) => setSelectedCourseId(e.target.value)}
-            className="bg-transparent text-xs font-bold text-slate-900 dark:text-white focus:outline-none cursor-pointer"
-          >
-            <option value="ALL">All Enrolled Courses (Global)</option>
-            {courses.map((c: any) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
-              </option>
-            ))}
-          </select>
-        </div>
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+          Dashboard
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+          {isMentor && !isAdmin
+            ? "Overview of your mentees and pending reviews."
+            : "Overview of learner activity and pending reviews."}
+        </p>
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* SECTION: "Needs Attention" Operational Alerts (A2)            */}
-      {/* ------------------------------------------------------------- */}
-      <div className="space-y-2.5">
-        <h2 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-          <AlertCircle className="w-3.5 h-3.5 text-amber-500" />
-          <span>Needs Attention</span>
-        </h2>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {/* Card 1: Students Inactive 7+ Days */}
-          <Link
-            to="/admin/students?status=AT_RISK"
-            className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 hover:border-amber-400 dark:hover:border-amber-600 transition-all shadow-2xs flex items-center justify-between group"
-          >
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Inactive 7+ Days</span>
-              <div className="text-xl font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                {needsAttention.inactive7Days}
-              </div>
-              <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1 mt-1">
-                <span>View at-risk students</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5 stroke-[2.2]" />
-            </div>
-          </Link>
-
-          {/* Card 2: Pending Submissions Queue */}
-          <Link
-            to="/admin/submissions"
-            className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 hover:border-purple-400 dark:hover:border-purple-600 transition-all shadow-2xs flex items-center justify-between group"
-          >
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Review Queue</span>
-              <div className="text-xl font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                {needsAttention.reviewQueueSize}
-              </div>
-              <span className="text-[10px] text-purple-600 dark:text-purple-400 font-semibold flex items-center gap-1 mt-1">
-                <span>Pending mentor grading</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 flex items-center justify-center shrink-0">
-              <Inbox className="w-5 h-5 stroke-[2.2]" />
-            </div>
-          </Link>
-
-          {/* Card 3: Unassigned Students */}
-          <Link
-            to="/admin/students?assigned=UNASSIGNED"
-            className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 hover:border-rose-400 dark:hover:border-rose-600 transition-all shadow-2xs flex items-center justify-between group"
-          >
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Unassigned Learners</span>
-              <div className="text-xl font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                {needsAttention.unassignedStudents}
-              </div>
-              <span className="text-[10px] text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-1 mt-1">
-                <span>Allocate mentors</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5 stroke-[2.2]" />
-            </div>
-          </Link>
-
-          {/* Card 4: Overdue Submissions */}
-          <Link
-            to="/admin/submissions"
-            className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 hover:border-blue-400 dark:hover:border-blue-600 transition-all shadow-2xs flex items-center justify-between group"
-          >
-            <div>
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Overdue Lab Reviews</span>
-              <div className="text-xl font-black text-slate-900 dark:text-white font-mono mt-0.5">
-                {needsAttention.overdueSubmissions}
-              </div>
-              <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold flex items-center gap-1 mt-1">
-                <span>Assess submissions</span>
-                <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 text-blue-600 flex items-center justify-center shrink-0">
-              <ClipboardCheck className="w-5 h-5 stroke-[2.2]" />
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* ------------------------------------------------------------- */}
-      {/* SECTION: Stat Cards with Plain Numbers & Trends (A3)          */}
-      {/* ------------------------------------------------------------- */}
+      {/* Three clickable stat cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Card 1: Canonical Enrolled Learners */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold">Enrolled Learners</span>
-            <GraduationCap className="w-4 h-4 text-purple-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-            {summary.enrolledStudents}
-          </div>
-        </div>
-
-        {/* Card 2: Total Courses */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold">Curriculum Programs</span>
-            <BookOpen className="w-4 h-4 text-blue-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-            {summary.totalCourses}
-          </div>
-          <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-            <span>{summary.publishedCourses} published live tracks</span>
-          </div>
-        </div>
-
-        {/* Card 3: Graded Evaluations */}
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-2">
-          <div className="flex items-center justify-between text-slate-400">
-            <span className="text-xs font-bold">Graded Evaluations</span>
-            <Award className="w-4 h-4 text-emerald-500" />
-          </div>
-          <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white font-mono">
-            {summary.gradedSubmissions}
-          </div>
-          <div className="text-[11px] font-bold text-purple-600 dark:text-purple-400 flex items-center gap-1">
-            <span>{summary.pendingSubmissions} in review queue</span>
-          </div>
-        </div>
+        {statCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <Link
+              key={card.label}
+              to={card.to}
+              className="group bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 hover:border-sky-400/70 dark:hover:border-sky-500/50 transition-all shadow-2xs"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                  {card.label}
+                </span>
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${card.accent}`}>
+                  <Icon className="w-4 h-4" />
+                </div>
+              </div>
+              <div className="mt-3 text-3xl font-bold text-slate-900 dark:text-white tabular-nums">
+                {isLoading ? "—" : card.value.toLocaleString()}
+              </div>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>{card.hint}</span>
+                <ArrowRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+              </div>
+            </Link>
+          );
+        })}
       </div>
 
-      {/* ------------------------------------------------------------- */}
-      {/* Active Curriculum Programs                                    */}
-      {/* ------------------------------------------------------------- */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">Active Curriculum Programs</h3>
-          <Link to="/admin/courses" className="text-xs font-bold text-purple-600 dark:text-purple-400 hover:underline">
-            Manage Courses →
+      {/* Latest submissions needing review */}
+      <section className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              Latest submissions
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Newest work waiting for review
+            </p>
+          </div>
+          <Link
+            to="/admin/submissions?status=NOT_REVIEWED"
+            className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+          >
+            <span>View all</span>
+            <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {highlightCards.slice(0, 4).map((c: any) => (
-              <Link
-                key={c.id}
-                to={`/admin/courses/${c.id}`}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 hover:border-purple-300 dark:hover:border-purple-700 transition-all shadow-2xs space-y-3 group"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
-                      <BookOpen className="w-4 h-4" />
+        {isLoading ? (
+          <div className="p-6 text-sm text-slate-400">Loading latest submissions...</div>
+        ) : summary.latestSubmissions.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            All caught up — no submissions waiting for review.
+          </div>
+        ) : (
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {summary.latestSubmissions.map((item: any) => (
+              <li key={`${item.source}-${item.id}`}>
+                <Link
+                  to={`/admin/submissions/${encodeURIComponent(item.assignmentId)}?review=${encodeURIComponent(item.id)}&source=${encodeURIComponent(item.source)}`}
+                  className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-900 dark:text-white truncate">
+                      {item.studentName}
                     </div>
-                    <span className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-purple-600 transition-colors line-clamp-1">
-                      {c.title}
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {item.assignmentTitle}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="inline-flex items-center gap-1 text-xs text-slate-400">
+                      <Clock className="w-3 h-3" />
+                      {formatRelativeTime(item.submittedAt)}
+                    </span>
+                    <span className="px-2 py-0.5 text-xs font-medium rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                      To review
                     </span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
-                    {c.tag}
-                  </span>
-                </div>
-
-                <p className="text-[11px] text-slate-500 line-clamp-2">
-                  {c.desc}
-                </p>
-
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-slate-400">
-                    {c.modulesCount} modules · {c.lessonsCount} lessons
-                  </span>
-                  <span className="font-bold text-purple-600 dark:text-purple-400">
-                    {c.enrollmentsCount} {c.enrollmentsCount === 1 ? "Learner" : "Learners"}
-                  </span>
-                </div>
-              </Link>
+                </Link>
+              </li>
             ))}
-        </div>
-      </div>
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
