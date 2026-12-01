@@ -775,6 +775,28 @@ export const apiSlice = createApi({
       }),
       providesTags: ["Submissions"],
     }),
+    getAdminUnifiedSubmissions: builder.query({
+      query: (params) => ({
+        url: "/api/admin/submissions/unified",
+        params,
+      }),
+      providesTags: ["Submissions"],
+    }),
+    getAdminUnifiedSubmissionDetail: builder.query({
+      query: ({ assignmentId, ...params }: { assignmentId: string; [key: string]: any }) => ({
+        url: `/api/admin/submissions/unified/${encodeURIComponent(assignmentId)}`,
+        params,
+      }),
+      providesTags: ["Submissions"],
+    }),
+    reviewAssignmentUpload: builder.mutation({
+      query: ({ submissionId, reviewStatus, adminComment }) => ({
+        url: `/api/admin/submissions/assignment-uploads/${encodeURIComponent(submissionId)}/review`,
+        method: "PATCH",
+        body: { reviewStatus, adminComment },
+      }),
+      invalidatesTags: ["Submissions"],
+    }),
     getAdminSubmissionActivities: builder.query({
       query: (params) => ({
         url: "/api/admin/submissions/activities",
@@ -1423,6 +1445,9 @@ export const {
   useGetMentorCockpitQuery,
   useGetSubmissionsAuditQuery,
   useGetAdminSubmissionsQuery,
+  useGetAdminUnifiedSubmissionsQuery,
+  useGetAdminUnifiedSubmissionDetailQuery,
+  useReviewAssignmentUploadMutation,
   useGetAdminSubmissionActivitiesQuery,
   useGetAdminActivityDetailQuery,
   useGetAdminActivityNotSubmittedQuery,
