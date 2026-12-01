@@ -117,7 +117,7 @@ export function getActivityType(item: any): "video" | "quiz" | "lab" | "live" | 
   const cat = (item.category || "").toUpperCase();
   const type = (item.type || "").toLowerCase();
 
-  if (cat === "FOLDER" || type === "folder" || item.folderId) return "folder";
+  if (cat === "FOLDER" || type === "folder") return "folder";
   if (cat === "LIVE" || type === "live" || cat === "WORKSHOP" || type === "workshop" || item.id?.includes("_live")) {
     return "live";
   }
