@@ -106,14 +106,16 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
   const courses = Array.isArray(coursesData?.courses)
     ? coursesData.courses
     : Array.isArray(coursesData)
-    ? coursesData
-    : [];
+      ? coursesData
+      : [];
 
   // View 1: Assignments List
   const {
     data: listData,
     isLoading: isListLoading,
     isFetching: isListFetching,
+    isError: isListError,
+    refetch: refetchList,
   } = useGetAdminUnifiedSubmissionsQuery(
     {
       courseId: courseFilter !== "ALL" ? courseFilter : undefined,
@@ -381,6 +383,19 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
         <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
           {isListLoading ? (
             <div className="p-8 text-sm text-slate-400">Loading assignments...</div>
+          ) : isListError ? (
+            <div className="p-10 text-center space-y-2">
+              <p className="text-sm text-rose-600 dark:text-rose-400">
+                Could not load submissions. Please try again.
+              </p>
+              <button
+                type="button"
+                onClick={() => refetchList()}
+                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
           ) : rows.length === 0 ? (
             <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
               No submissions match the selected filters.
@@ -639,11 +654,10 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
                     {activeSubmission.studentName}
                   </h2>
                   <span
-                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${
-                      activeSubmission.status === "TO_REVIEW"
-                        ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
-                        : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
-                    }`}
+                    className={`px-2 py-0.5 text-xs font-semibold rounded-full ${activeSubmission.status === "TO_REVIEW"
+                      ? "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300"
+                      }`}
                   >
                     {activeSubmission.status === "TO_REVIEW" ? "To review" : "Reviewed"}
                   </span>
