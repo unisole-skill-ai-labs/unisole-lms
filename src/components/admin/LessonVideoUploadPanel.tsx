@@ -609,41 +609,11 @@ export default function LessonVideoUploadPanel({
           <FolderUp className="w-3.5 h-3.5" />
           Upload HLS folder
         </button>
-        <button
-          type="button"
-          onClick={() => handleModeSwitch("LINK")}
-          disabled={isSwitching || isUploadingHls}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-            mode === "LINK"
-              ? "bg-sky-500/15 border-sky-500/40 text-sky-600 dark:text-sky-300"
-              : "bg-slate-50 dark:bg-[#070A11] border-slate-200 dark:border-slate-800 text-slate-500"
-          }`}
-        >
-          <LinkIcon className="w-3.5 h-3.5" />
-          Paste link
-        </button>
       </div>
 
-      {mode === "LINK" && (
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-            Video URL (Optional: YouTube, Vimeo, or MP4 link)
-          </label>
-          <input
-            type="url"
-            value={videoUrl}
-            onChange={(e) => onVideoUrlChange(e.target.value)}
-            placeholder="https://youtu.be/..."
-            className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070A11] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 font-mono"
-          />
-          <p className="text-[10px] text-slate-400 mt-1">Paste a video link</p>
-        </div>
-      )}
-
-      {mode !== "LINK" && (
-        <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#070A11] space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#070A11] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-2 shrink-0">
               <span className="text-[11px] font-semibold text-slate-400">Video Status:</span>
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
                 {badge.label}
@@ -653,35 +623,37 @@ export default function LessonVideoUploadPanel({
               )}
             </div>
             {(statusKey === "READY" || statusKey === "FAILED" || statusKey === "NEEDS_REUPLOAD") && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 w-full">
                 {statusData?.videoHlsPath && (
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-xs">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate min-w-0 flex-1">
                     {statusData.videoHlsPath}
                   </span>
                 )}
-                <button
-                  type="button"
-                  data-testid="replace-video-btn"
-                  onClick={handleReplaceVideo}
-                  disabled={isReplacing || isUploadingHls}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                  title="Replace HLS video (keeps student progress)"
-                >
-                  <FolderUp className="w-3 h-3" />
-                  Replace video
-                </button>
-                {statusKey === "READY" && (
+                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                   <button
                     type="button"
-                    onClick={handleRemoveVideo}
-                    disabled={isSwitching || isUploadingHls}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
-                    title="Remove uploaded HLS video"
+                    data-testid="replace-video-btn"
+                    onClick={handleReplaceVideo}
+                    disabled={isReplacing || isUploadingHls}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-600 dark:text-sky-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                    title="Replace HLS video (keeps student progress)"
                   >
-                    <Trash2 className="w-3 h-3" />
-                    Remove video
+                    <FolderUp className="w-3 h-3 shrink-0" />
+                    Replace video
                   </button>
-                )}
+                  {statusKey === "READY" && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveVideo}
+                      disabled={isSwitching || isUploadingHls}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer disabled:opacity-50 whitespace-nowrap shrink-0"
+                      title="Remove uploaded HLS video"
+                    >
+                      <Trash2 className="w-3 h-3 shrink-0" />
+                      Remove video
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -878,8 +850,8 @@ export default function LessonVideoUploadPanel({
                 </button>
               </div>
               {cliCommand && (
-                <div className="flex items-center gap-2">
-                  <code className="flex-1 p-2 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto whitespace-nowrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <code className="flex-1 min-w-0 p-2 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono break-all">
                     {cliCommand}
                   </code>
                   <button
@@ -889,7 +861,7 @@ export default function LessonVideoUploadPanel({
                       setCopied(true);
                       setTimeout(() => setCopied(false), 2000);
                     }}
-                    className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer flex items-center gap-1"
+                    className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold cursor-pointer flex items-center gap-1 shrink-0 whitespace-nowrap"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                     {copied ? "Copied" : "Copy"}
@@ -898,8 +870,7 @@ export default function LessonVideoUploadPanel({
               )}
             </div>
           )}
-        </div>
-      )}
+      </div>
     </div>
   );
 }
