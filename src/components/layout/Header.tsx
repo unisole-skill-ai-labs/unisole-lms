@@ -21,7 +21,6 @@ import {
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
-import { useGetStudentActivitiesQuery } from "../../store/apiSlice";
 import Button from "../ui/Button";
 import LearnerDrawer from "./LearnerDrawer";
 import { prefetchByPath, getPrefetchHandlers } from "../../utils/routePrefetch";
@@ -37,15 +36,7 @@ export default function Header() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const { data: activitiesData } = useGetStudentActivitiesQuery(undefined, {
-    skip: !isAuthenticated,
-  });
-
-  const unreadCount = new Set([
-    ...(activitiesData?.newItems || []).map((i: any) => i.lessonId || i.id),
-    ...(activitiesData?.missed || []).map((i: any) => i.lessonId || i.id),
-    ...(activitiesData?.upcoming?.filter((u: any) => u.isToday || u.isUrgent) || []).map((i: any) => i.lessonId || i.id),
-  ]).size;
+  const unreadCount = 0;
 
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },

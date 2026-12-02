@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
-import { useGetMyPathwaysQuery, useGetStudentActivitiesQuery } from "../../store/apiSlice";
+import { useGetMyPathwaysQuery } from "../../store/apiSlice";
 
 interface LearnerDrawerProps {
   isOpen: boolean;
@@ -52,15 +52,7 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
     skip: !isAuthenticated,
   });
 
-  const { data: activitiesData } = useGetStudentActivitiesQuery(undefined, {
-    skip: !isAuthenticated,
-  });
-
-  const unreadCount = new Set([
-    ...(activitiesData?.newItems || []).map((i: any) => i.lessonId || i.id),
-    ...(activitiesData?.missed || []).map((i: any) => i.lessonId || i.id),
-    ...(activitiesData?.upcoming?.filter((u: any) => u.isToday || u.isUrgent) || []).map((i: any) => i.lessonId || i.id),
-  ]).size;
+  const unreadCount = 0;
 
   const enrolledCourses = useMemo(() => {
     return myPathways
