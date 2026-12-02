@@ -275,6 +275,7 @@ export default function EditCoursePage() {
   const [newAttachmentName, setNewAttachmentName] = useState("");
   const [newAttachmentUrl, setNewAttachmentUrl] = useState("");
   const [showAddAttachment, setShowAddAttachment] = useState(false);
+  const [lessonFolderId, setLessonFolderId] = useState<string | null>(null);
 
   // Fetch full details of active lesson (skip for unsaved local items)
   const pendingLesson = useMemo(
@@ -349,11 +350,15 @@ export default function EditCoursePage() {
       setShowAddAttachment(false);
       setNewAttachmentName("");
       setNewAttachmentUrl("");
+      setLessonFolderId((dataToUse as any).folderId || null);
 
       // Try to parse structured content from lesson
       if (dataToUse?.content && dataToUse.content.startsWith("{")) {
         try {
           const parsed = JSON.parse(dataToUse.content);
+          if (parsed.folderId) {
+            setLessonFolderId(parsed.folderId);
+          }
           if (parsed.curriculumMode) {
             setCurriculumMode(parsed.curriculumMode);
           } else if (parsed.type === "FOLDER" || parsed.category === "FOLDER") {
@@ -499,6 +504,7 @@ export default function EditCoursePage() {
         ? { label: externalLinkLabel.trim(), url: externalLinkUrl.trim() }
         : undefined,
     attachments,
+    folderId: lessonFolderId || undefined,
   };
 
   const currentFormJson = JSON.stringify(formData);
@@ -600,6 +606,7 @@ export default function EditCoursePage() {
         ? { label: externalLinkLabel.trim() || trimmedLinkUrl, url: trimmedLinkUrl }
         : undefined,
       attachments: formData.attachments,
+      ...(lessonFolderId ? { folderId: lessonFolderId } : {}),
     });
 
     const descriptionText = effectiveContentMarkdown
