@@ -26,6 +26,7 @@ import {
 } from "../store/apiSlice";
 import { getCurriculum } from "../constants/curriculumData";
 import { cleanLessonTitle } from "../utils/formatContent";
+import { formatWeekTitle } from "../utils/courseFlow";
 import { formatIstDisplay } from "../utils/timezone";
 import {
   allowDevCurriculumFallback,
@@ -305,6 +306,10 @@ export default function ModulePage() {
   }
 
   const courseTitle = pathwayData?.pathway?.title || canonical.title || "Course Curriculum";
+  const cleanModuleTitle = formatWeekTitle(
+    currentModule.title,
+    Math.max(0, modules.findIndex((m) => m.id === currentModule.id))
+  );
   const moduleLessons = currentModule.items || [];
   const trackableLessons = moduleLessons.filter((l: any) => l.type !== "folder" && l.category !== "FOLDER");
   const totalLessons = trackableLessons.length;
@@ -346,7 +351,7 @@ export default function ModulePage() {
                 {courseTitle}
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-              <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate">{currentModule.title}</span>
+              <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate">{cleanModuleTitle}</span>
             </nav>
           </div>
 
@@ -372,7 +377,7 @@ export default function ModulePage() {
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-lg sm:text-2xl font-black tracking-tight text-zinc-900 dark:text-white">
-              {currentModule.title}
+              {cleanModuleTitle}
             </h1>
             {currentModule.isLocked && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 shrink-0">

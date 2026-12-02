@@ -600,7 +600,7 @@ export default function DashboardPage() {
                   className="w-full min-h-[44px] py-3 px-5 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 text-sm font-bold flex items-center justify-center gap-2 cursor-not-allowed border border-zinc-200 dark:border-zinc-700"
                 >
                   <Lock className="w-4 h-4" />
-                  <span>Week {targetWeekNum}: Unlocks on {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
+                  <span>{targetWeekTitle}: Unlocks on {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
                 </button>
               ) : (
                 <button
@@ -617,8 +617,8 @@ export default function DashboardPage() {
                 >
                   <span>
                     {!hasModuleHistory && targetWeekNum === 1 && targetWeekProgressPercent === 0
-                      ? "Start Week 1"
-                      : `Continue Week ${targetWeekNum}`}
+                      ? "Start Learning"
+                      : `Continue: ${targetWeekTitle}`}
                   </span>
                   <Play className="w-4 h-4 fill-current" />
                 </button>

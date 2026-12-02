@@ -1908,7 +1908,7 @@ export default function LmsPlayerPage() {
               }}
               className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all"
             >
-              <span>Next Week: {formatWeekTitle(nextModule.title, currentModuleIndex + 1)}</span>
+              <span>Next: {formatWeekTitle(nextModule.title, currentModuleIndex + 1)}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
