@@ -6,9 +6,7 @@ import {
   Video,
   CheckCircle2,
   Check,
-  Clock,
   Calendar,
-  ExternalLink,
   ChevronRight,
 } from "lucide-react";
 import { useGetStudentActivitiesQuery } from "../store/apiSlice";
@@ -27,9 +25,17 @@ export default function ActivitiesPage() {
   const completedList = useMemo(() => activitiesData?.completed || [], [activitiesData]);
   const primaryPathwayId = activitiesData?.pathwayId || "cs-agentic";
 
-  // Pending items = missed + upcoming
+  // Pending items = missed + upcoming (deduplicated by lessonId, excluding folders)
   const pendingList = useMemo(() => {
-    const combined = [...missedList, ...upcomingList];
+    const seen = new Set<string>();
+    const combined = [...missedList, ...upcomingList].filter((item: any) => {
+      if (!item) return false;
+      if (item.type === "folder" || item.category === "FOLDER") return false;
+      const key = item.lessonId || item.id;
+      if (key && seen.has(key)) return false;
+      if (key) seen.add(key);
+      return true;
+    });
     if (typeFilter === "assignment") {
       return combined.filter((item) => item.type === "assignment");
     }
@@ -40,13 +46,22 @@ export default function ActivitiesPage() {
   }, [missedList, upcomingList, typeFilter]);
 
   const filteredCompleted = useMemo(() => {
+    const seen = new Set<string>();
+    const deduped = completedList.filter((item: any) => {
+      if (!item) return false;
+      if (item.type === "folder" || item.category === "FOLDER") return false;
+      const key = item.lessonId || item.id;
+      if (key && seen.has(key)) return false;
+      if (key) seen.add(key);
+      return true;
+    });
     if (typeFilter === "assignment") {
-      return completedList.filter((item: any) => item.type === "assignment");
+      return deduped.filter((item: any) => item.type === "assignment");
     }
     if (typeFilter === "quiz") {
-      return completedList.filter((item: any) => item.type === "quiz");
+      return deduped.filter((item: any) => item.type === "quiz");
     }
-    return completedList;
+    return deduped;
   }, [completedList, typeFilter]);
 
   return (
@@ -179,12 +194,12 @@ export default function ActivitiesPage() {
           ) : (
             <div className="space-y-3 pt-1">
               {pendingList.map((item: any) => {
-                const isOverdue = item.isOverdue || item.id?.includes("missed");
                 const targetLink = `/learn/${item.pathwayId || primaryPathwayId}?lesson=${item.lessonId}`;
 
                 return (
                   <div
                     key={item.id}
+                    data-testid={`activity-pending-${item.lessonId || item.id}`}
                     onClick={() => {
                       if (item.type === "live" && item.meetUrl) {
                         window.open(item.meetUrl, "_blank");
@@ -192,18 +207,12 @@ export default function ActivitiesPage() {
                         navigate(targetLink);
                       }
                     }}
-                    className={`bg-white dark:bg-zinc-900 rounded-2xl p-4 border transition-all shadow-xs flex items-center justify-between gap-3 cursor-pointer group active:scale-[0.99] ${
-                      isOverdue
-                        ? "border-rose-200/80 dark:border-rose-900/40 hover:border-rose-400"
-                        : "border-zinc-200/80 dark:border-zinc-800 hover:border-blue-500/40"
-                    }`}
+                    className="bg-white dark:bg-zinc-900 rounded-2xl p-4 border border-zinc-200/80 dark:border-zinc-800 hover:border-blue-500/40 transition-all shadow-xs flex items-center justify-between gap-3 cursor-pointer group active:scale-[0.99]"
                   >
                     <div className="flex items-center gap-3.5 min-w-0 pr-2">
                       <div
                         className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
-                          isOverdue
-                            ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/40"
-                            : item.type === "live"
+                          item.type === "live"
                             ? "bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200/60 dark:border-sky-900/40"
                             : item.type === "quiz"
                             ? "bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 border border-purple-200/60 dark:border-purple-900/40"
@@ -221,57 +230,25 @@ export default function ActivitiesPage() {
 
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                          <span className="truncate">{item.moduleTitle || "Week 1"}</span>
+                          <span className="truncate">{item.moduleTitle || "Module"}</span>
                           <span>•</span>
-                          <span className={isOverdue ? "text-rose-600 dark:text-rose-400" : ""}>
+                          <span>
                             {item.category || (item.type === "quiz" ? "Quiz" : "Lab")}
                           </span>
                         </div>
                         <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate mt-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                           {cleanLessonTitle(item.title)}
                         </h3>
-                        <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
-                          {isOverdue ? (
-                            <Clock className="w-3.5 h-3.5 text-rose-500 shrink-0" />
-                          ) : (
-                            <Calendar className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-                          )}
-                          <span className={`truncate ${isOverdue ? "text-rose-600 dark:text-rose-400 font-medium" : ""}`}>
-                            {item.dateText}
-                          </span>
-                        </div>
+                        {item.dateText && (
+                          <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+                            <Calendar className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                            <span className="truncate">{item.dateText}</span>
+                          </div>
+                        )}
                       </div>
                     </div>
 
-                    <div className="shrink-0">
-                      {item.type === "live" && item.meetUrl ? (
-                        <a
-                          href={item.meetUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold shadow-xs transition-colors inline-flex items-center gap-1.5"
-                        >
-                          <span>Join</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            navigate(targetLink);
-                          }}
-                          className={`min-h-[44px] px-4 rounded-xl text-xs font-bold shadow-xs transition-colors cursor-pointer ${
-                            isOverdue
-                              ? "bg-rose-600 hover:bg-rose-700 text-white"
-                              : "bg-blue-600 hover:bg-blue-700 text-white"
-                          }`}
-                        >
-                          {item.actionText || (isOverdue ? "Catch Up" : "Start")}
-                        </button>
-                      )}
-                    </div>
+                    <ChevronRight className="w-4 h-4 text-zinc-400 group-hover:text-blue-500 shrink-0 transition-colors" />
                   </div>
                 );
               })}
