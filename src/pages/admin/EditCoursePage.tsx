@@ -1223,11 +1223,11 @@ export default function EditCoursePage() {
 
       {/* Main Split-Screen Workspace */}
       <div className="flex-1 flex flex-col lg:flex-row overflow-hidden min-w-0">
-        {/* Left Column: Modules & Activities Outline */}
+        {/* Left Column: Modules & Content Outline */}
         <div
           className={`${
             activeLessonId ? "hidden lg:flex" : "flex"
-          } w-full lg:w-[320px] xl:w-[350px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] flex-col lg:h-[calc(100vh-56px)] overflow-y-auto`}
+          } w-full lg:w-[400px] xl:w-[440px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] flex-col lg:h-[calc(100vh-56px)] overflow-y-auto`}
         >
           {/* Header & Quick Actions Toolbar */}
           <div className="p-3.5 border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-50/60 dark:bg-[#070A11]/40 space-y-2.5">
@@ -1235,7 +1235,7 @@ export default function EditCoursePage() {
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Modules & Activities
+                  Modules & Content
                 </span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                   {displayModules.length}
@@ -2942,9 +2942,9 @@ function ChapterSection({
           : "border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] shadow-2xs"
       }`}
     >
-      {/* Module Header (Drag handle, Title, Schedule lock popover, + Activity, Delete) */}
-      <div className="p-2.5 flex items-center justify-between bg-slate-50/80 dark:bg-[#070A11]/70 border-b border-slate-100 dark:border-slate-800/60 gap-2">
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+      {/* Module Header (Drag handle, Title, Schedule lock popover, + Lesson, + Content & Delete) */}
+      <div className="p-2.5 flex flex-wrap items-center justify-between bg-slate-50/80 dark:bg-[#070A11]/70 border-b border-slate-100 dark:border-slate-800/60 gap-2">
+        <div className="flex items-center gap-1.5 min-w-[200px] flex-1">
           <div
             title="Drag to reorder module"
             className="cursor-grab active:cursor-grabbing text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-0.5 shrink-0"
@@ -3007,7 +3007,7 @@ function ChapterSection({
                 type="button"
                 onClick={() => setCollapsed(!collapsed)}
                 title={formattedTitle}
-                className="text-left font-bold text-xs text-slate-800 dark:text-slate-200 truncate flex-1 min-w-0 cursor-pointer hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
+                className="text-left font-bold text-xs text-slate-800 dark:text-slate-200 break-words leading-snug flex-1 min-w-0 cursor-pointer hover:text-sky-600 dark:hover:text-sky-400 transition-colors"
               >
                 {formattedTitle}
               </button>
@@ -3026,8 +3026,8 @@ function ChapterSection({
           )}
         </div>
 
-        {/* Module Actions: Schedule Lock, + Activity & Delete */}
-        <div className="flex items-center gap-1 shrink-0">
+        {/* Module Actions: Schedule Lock, + Lesson, + Content & Delete */}
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
           {/* Module Schedule Lock Badge & Popover */}
           <div className="relative">
             {canManageCurriculum ? (
@@ -3267,8 +3267,8 @@ function ChapterSection({
                     }`}
                   >
                     {/* Folder Container Header */}
-                    <div className="p-2 flex items-center justify-between gap-1.5">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <div className="p-2 flex flex-wrap items-center justify-between gap-1.5">
+                      <div className="flex items-center gap-1.5 min-w-[200px] flex-1">
                         <div
                           title="Drag to reorder folder"
                           className="cursor-grab active:cursor-grabbing text-teal-600/70 dark:text-teal-400/70 hover:text-teal-800 p-0.5"
@@ -3326,17 +3326,17 @@ function ChapterSection({
                             type="button"
                             data-testid={`lesson-folder-toggle-${item.lessonId}`}
                             onClick={(e) => toggleFolder(item.lessonId, e)}
-                            className="flex items-center gap-1.5 text-left truncate flex-1 cursor-pointer"
+                            className="flex items-center gap-1.5 text-left min-w-0 flex-1 cursor-pointer"
                           >
                             {folderExpanded ? (
                               <FolderOpen className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
                             ) : (
                               <Folder className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
                             )}
-                            <span className="text-xs font-bold text-teal-950 dark:text-teal-200 truncate">
+                            <span className="text-xs font-bold text-teal-950 dark:text-teal-200 break-words leading-snug">
                               {displayTitle}
                             </span>
-                            <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-200/60 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300 shrink-0">
+                            <span className="text-[9px] font-semibold px-1.5 py-0.2 rounded-full bg-teal-200/60 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300 shrink-0 whitespace-nowrap">
                               {childItems.length} item{childItems.length === 1 ? "" : "s"}
                             </span>
                           </button>
@@ -3344,7 +3344,7 @@ function ChapterSection({
                       </div>
 
                       {/* Lesson Actions: + Add Content, Rename & Delete */}
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0 ml-auto">
                         {canManageCurriculum && !item.lessonId.startsWith("unsaved_") && (
                           <button
                             type="button"
