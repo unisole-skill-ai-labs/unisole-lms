@@ -664,6 +664,16 @@ export default function LmsPlayerPage() {
     !isSubjectiveOrVideoTest &&
     !isAssignment;
 
+  useEffect(() => {
+    if (currentView === "player" && isFolder && selectedLesson && selectedModule) {
+      const children = (selectedModule.items || []).filter((i: any) => i.folderId === selectedLesson.id);
+      if (children.length > 0) {
+        const preferred = children.find((c: any) => c.type === "video") || children[0];
+        setSelectedLesson(preferred);
+      }
+    }
+  }, [currentView, isFolder, selectedLesson?.id, selectedModule]);
+
   const autoCompletedVideoRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (
@@ -2057,8 +2067,8 @@ export default function LmsPlayerPage() {
                 </div>
               </div>
 
-              {/* Folder Overview Markdown Notes */}
-              {selectedLesson.description && (
+              {/* Folder Overview Markdown Notes (skip raw JSON) */}
+              {selectedLesson.description && !String(selectedLesson.description).trim().startsWith("{") && (
                 <div className="p-5 rounded-2xl bg-slate-50/60 dark:bg-[#070A11] border border-slate-200/80 dark:border-slate-800/80 prose prose-slate dark:prose-invert max-w-none text-xs sm:text-sm">
                   <div dangerouslySetInnerHTML={{ __html: renderMarkdownToHtml(selectedLesson.description) }} />
                 </div>
