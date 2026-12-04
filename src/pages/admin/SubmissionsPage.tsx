@@ -13,11 +13,13 @@ import {
   CheckCircle2,
   RotateCcw,
 } from "lucide-react";
+import { DeadlineTimer } from "../../components/common/DeadlineTimer";
 import {
   API_BASE_URL,
   useGetAdminCoursesQuery,
   useGetAdminUnifiedSubmissionDetailQuery,
   useGetAdminUnifiedSubmissionsQuery,
+  useGetAdminUnifiedNotSubmittedQuery,
   useGradeSubmissionMutation,
   useReviewAssignmentUploadMutation,
 } from "../../store/apiSlice";
@@ -157,6 +159,8 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
     { skip: Boolean(assignmentId) }
   );
 
+  const isNotSubmittedView = statusFilter === "NOT_SUBMITTED";
+
   // View 2: Assignment Detail (student submissions)
   const {
     data: detailData,
@@ -165,13 +169,27 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
   } = useGetAdminUnifiedSubmissionDetailQuery(
     {
       assignmentId: assignmentId || "",
-      status: statusFilter !== "ALL" ? statusFilter : undefined,
+      status: statusFilter !== "ALL" && !isNotSubmittedView ? statusFilter : undefined,
       search: search || undefined,
       includeTestAccounts: isAdmin && includeTestAccounts ? "true" : undefined,
       page,
       limit: 25,
     },
-    { skip: !assignmentId }
+    { skip: !assignmentId || isNotSubmittedView }
+  );
+
+  const {
+    data: notSubmittedData,
+    isLoading: isNotSubmittedLoading,
+  } = useGetAdminUnifiedNotSubmittedQuery(
+    {
+      assignmentId: assignmentId || "",
+      search: search || undefined,
+      includeTestAccounts: isAdmin && includeTestAccounts ? "true" : undefined,
+      page,
+      limit: 25,
+    },
+    { skip: !assignmentId || !isNotSubmittedView }
   );
 
   const items: any[] = detailData?.items || [];
@@ -448,13 +466,16 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
                     >
                       <td className="py-3.5 px-4 font-medium text-slate-900 dark:text-white">
-                        <Link
-                          to={`/admin/submissions/${encodeURIComponent(row.assignmentId)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="hover:text-sky-600 dark:hover:text-sky-400"
-                        >
-                          {row.title}
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/admin/submissions/${encodeURIComponent(row.assignmentId)}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:text-sky-600 dark:hover:text-sky-400"
+                          >
+                            {row.title}
+                          </Link>
+                          {row.deadlineAt && <DeadlineTimer deadlineAt={row.deadlineAt} />}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                         {row.courseTitle || "—"}
@@ -470,8 +491,8 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 tabular-nums">
-                        {row.totalSubmissions}
+                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 tabular-nums" data-testid="submission-ratio">
+                        {row.submittedCount ?? row.totalSubmissions ?? 0}/{row.totalStudents ?? 0}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1.5 text-xs">
@@ -519,7 +540,8 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
 
   // ─── VIEW 2: ASSIGNMENT DETAIL + FULL-PAGE REVIEW ───────────────────────────
   const assignment = detailData?.assignment;
-  const totalPages = detailData?.totalPages || 1;
+  const activeDetailObj = isNotSubmittedView ? notSubmittedData : detailData;
+  const totalPages = activeDetailObj?.totalPages || 1;
   const readableInstructions = formatInstructionsText(assignment?.instructions);
 
   if (activeSubmission) {
@@ -822,19 +844,61 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
 
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
           aria-label="Filter by status"
           className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-700 dark:text-slate-200"
         >
-          <option value="ALL">All statuses</option>
+          <option value="ALL">All submitted</option>
           <option value="TO_REVIEW">To review</option>
           <option value="REVIEWED">Reviewed</option>
+          <option value="NOT_SUBMITTED">Not submitted</option>
         </select>
       </div>
 
-      {/* Student submissions table */}
+      {/* Student submissions / not-submitted table */}
       <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-        {isDetailLoading ? (
+        {isNotSubmittedView ? (
+          isNotSubmittedLoading ? (
+            <div className="p-8 text-sm text-slate-400">Loading students who have not submitted...</div>
+          ) : (notSubmittedData?.items || []).length === 0 ? (
+            <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
+              All enrolled students have submitted this assignment.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse" data-testid="not-submitted-table">
+                <thead>
+                  <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <th className="py-3 px-4">Student</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Enrolled</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                  {(notSubmittedData?.items || []).map((st: any) => (
+                    <tr key={st.studentId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-slate-900 dark:text-white">{st.studentName}</div>
+                        <div className="text-xs text-slate-500 dark:text-slate-400">{st.studentEmail || st.studentPhone}</div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-300">
+                          Not submitted
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">
+                        {formatDateTime(st.enrolledAt)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        ) : isDetailLoading ? (
           <div className="p-8 text-sm text-slate-400">Loading submissions...</div>
         ) : items.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400">
@@ -898,7 +962,7 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
         {totalPages > 1 && (
           <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
             <span>
-              Page {page} of {totalPages} ({detailData?.total || 0} submissions)
+              Page {page} of {totalPages} ({activeDetailObj?.total || 0} {isNotSubmittedView ? "not submitted" : "submissions"})
             </span>
             <div className="flex items-center gap-2">
               <button

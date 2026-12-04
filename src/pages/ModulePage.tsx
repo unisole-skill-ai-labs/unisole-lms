@@ -28,6 +28,7 @@ import { getCurriculum } from "../constants/curriculumData";
 import { cleanLessonTitle } from "../utils/formatContent";
 import { formatWeekTitle } from "../utils/courseFlow";
 import { formatIstDisplay } from "../utils/timezone";
+import { DeadlineTimer } from "../components/common/DeadlineTimer";
 import {
   allowDevCurriculumFallback,
   filterVisibleModules,
@@ -208,6 +209,7 @@ export default function ModulePage() {
               folderId: parsedContent?.folderId || l.folderId || null,
               unlockAt: l.unlockAt || null,
               lockAt: l.lockAt || null,
+              deadlineAt: l.deadlineAt || null,
               isLocked: isLessonLocked,
               videoUrl: l.videoUrl || parsedContent?.videoUrl || "",
               description: l.description || l.content || "",
@@ -644,6 +646,9 @@ export default function ModulePage() {
                               >
                                 {toggleHints[lesson.id]}
                               </span>
+                            )}
+                            {!isLocked && (lesson as any).deadlineAt && (
+                              <DeadlineTimer deadlineAt={(lesson as any).deadlineAt} />
                             )}
                           </div>
                           {lesson.unlockAt && isLocked && (
