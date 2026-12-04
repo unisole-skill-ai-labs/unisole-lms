@@ -379,6 +379,7 @@ export default function LmsPlayerPage() {
               category: resolvedCategory,
               unlockAt: l.unlockAt || null,
               lockAt: l.lockAt || null,
+              deadlineAt: l.deadlineAt || null,
               isLocked: isLessonLocked,
               isScheduleLocked: !!(l.unlockAt && new Date(l.unlockAt).getTime() > Date.now()),
               folderId: l.folderId || parsedContent?.folderId || undefined,
