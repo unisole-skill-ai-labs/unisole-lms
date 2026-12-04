@@ -77,6 +77,7 @@ import SubjectiveVideoTestRunner from "../components/lms/SubjectiveVideoTestRunn
 import AssignmentAttachmentViewer from "../components/lms/AssignmentAttachmentViewer";
 import LectureResourcesViewer from "../components/lms/LectureResourcesViewer";
 import AssignmentSubmissionPanel from "../components/lms/AssignmentSubmissionPanel";
+import { DeadlineTimer } from "../components/common/DeadlineTimer";
 import Button from "../components/ui/Button";
 import {
   getCurriculum,
@@ -2493,10 +2494,13 @@ export default function LmsPlayerPage() {
                 </button>
               </div>
 
-              <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                   {cleanLessonTitle(selectedLesson.title)}
                 </h1>
+                {(selectedLesson as any)?.deadlineAt && (
+                  <DeadlineTimer deadlineAt={(selectedLesson as any).deadlineAt} />
+                )}
               </div>
 
               {(selectedLesson as any)?.externalLink?.url &&
@@ -2605,9 +2609,17 @@ export default function LmsPlayerPage() {
               </div>
 
               <div>
-                <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-100">
-                  {cleanLessonTitle(selectedLesson.title)}
-                </h1>
+                <div className="flex flex-wrap items-center gap-3">
+                  <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-zinc-100">
+                    {cleanLessonTitle(selectedLesson.title)}
+                  </h1>
+                  {(selectedLesson as any)?.deadlineAt && (
+                    <DeadlineTimer
+                      deadlineAt={(selectedLesson as any).deadlineAt}
+                      submitted={quizSubmitted}
+                    />
+                  )}
+                </div>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">
                   Answer the multiple-choice questions below to test your understanding of this module.
                 </p>

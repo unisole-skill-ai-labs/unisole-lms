@@ -83,6 +83,7 @@ export const apiSlice = createApi({
     "LessonTranscript",
     "LessonAiGeneration",
     "Attendance",
+    "Notifications",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -819,6 +820,41 @@ export const apiSlice = createApi({
       providesTags: ["Submissions"],
     }),
 
+    // Notifications
+    getNotifications: builder.query<{
+      notifications: Array<{
+        id: string;
+        lessonId: string | null;
+        courseId: string | null;
+        type: string;
+        milestone: string;
+        title: string;
+        message: string;
+        isRead: boolean;
+        readAt: string | null;
+        createdAt: string;
+        deadlineAt: string | null;
+      }>;
+      unreadCount: number;
+    }, void>({
+      query: () => "/api/lms/notifications",
+      providesTags: ["Notifications"],
+    }),
+    markNotificationRead: builder.mutation({
+      query: (id: string) => ({
+        url: `/api/lms/notifications/${encodeURIComponent(id)}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notifications"],
+    }),
+    markAllNotificationsRead: builder.mutation<any, void>({
+      query: () => ({
+        url: "/api/lms/notifications/read-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["Notifications"],
+    }),
+
     // Mentorship Allocation Endpoints
     getAdminMentors: builder.query({
       query: () => "/api/lms/mentors",
@@ -1511,4 +1547,7 @@ export const {
   useBulkSetStudentTempPasswordsMutation,
   useClearStudentPasswordMutation,
   useUnlockStudentAccountMutation,
+  useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useMarkAllNotificationsReadMutation,
 } = apiSlice;

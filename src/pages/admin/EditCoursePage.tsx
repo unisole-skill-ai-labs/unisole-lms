@@ -4,6 +4,7 @@ const LessonVideoUploadPanel = lazy(() => import("../../components/admin/LessonV
 const AssignmentAttachmentPanel = lazy(() => import("../../components/admin/AssignmentAttachmentPanel"));
 const LessonAiToolsPanel = lazy(() => import("../../components/admin/LessonAiToolsPanel"));
 import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
+import { DeadlineTimer } from "../../components/common/DeadlineTimer";
 import { useSelector } from "react-redux";
 import {
   ArrowLeft,
@@ -3452,6 +3453,9 @@ function ChapterSection({
                                         <Lock className="w-2 h-2" />
                                         <span>{formatIstDisplay(cLes.unlockAt)}</span>
                                       </span>
+                                    )}
+                                    {cLes.deadlineAt && (
+                                      <DeadlineTimer deadlineAt={cLes.deadlineAt} className="text-[9px] px-1.5 py-0" />
                                     )}
                                   </button>
                                 </div>

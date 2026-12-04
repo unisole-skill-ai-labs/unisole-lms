@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Save,
 } from "lucide-react";
+import { DeadlineTimer } from "../common/DeadlineTimer";
 import {
   useGenerateLessonAiQuizMutation,
   useGetLessonAiGenerationsQuery,
@@ -403,10 +404,13 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
           <AiRefineWithPromptBar lessonId={lessonId} generationId={activeGen.id} onRefined={refetch} />
 
           {activeGen.publishedLessonId && (
-            <div className="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 flex items-center justify-between text-xs">
-              <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
-                Published MCQ Lesson ID: {activeGen.publishedLessonId}
-              </span>
+            <div className="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-emerald-700 dark:text-emerald-300 font-semibold">
+                  Published MCQ Lesson ID: {activeGen.publishedLessonId}
+                </span>
+                {activeGen.deadlineAt && <DeadlineTimer deadlineAt={activeGen.deadlineAt} />}
+              </div>
               {onPublishedLesson && (
                 <button
                   data-testid="open-published-quiz-btn"
