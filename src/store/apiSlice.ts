@@ -783,6 +783,13 @@ export const apiSlice = createApi({
       }),
       providesTags: ["Submissions"],
     }),
+    getAdminUnifiedNotSubmitted: builder.query({
+      query: ({ assignmentId, ...params }: { assignmentId: string; [key: string]: any }) => ({
+        url: `/api/admin/submissions/unified/${encodeURIComponent(assignmentId)}/not-submitted`,
+        params,
+      }),
+      providesTags: ["Submissions"],
+    }),
     getAdminUnifiedSubmissionDetail: builder.query({
       query: ({ assignmentId, ...params }: { assignmentId: string; [key: string]: any }) => ({
         url: `/api/admin/submissions/unified/${encodeURIComponent(assignmentId)}`,
@@ -1550,4 +1557,5 @@ export const {
   useGetNotificationsQuery,
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
+  useGetAdminUnifiedNotSubmittedQuery,
 } = apiSlice;
