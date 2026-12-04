@@ -24,6 +24,7 @@ import { useTheme } from "../../context/ThemeContext";
 import Button from "../ui/Button";
 import LearnerDrawer from "./LearnerDrawer";
 import { prefetchByPath, getPrefetchHandlers } from "../../utils/routePrefetch";
+import { useGetNotificationsQuery } from "../../store/apiSlice";
 
 export default function Header() {
   const { isAuthenticated, user } = useSelector((state: any) => state.auth);
@@ -36,7 +37,11 @@ export default function Header() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = 0;
+  const { data: notifData } = useGetNotificationsQuery(undefined, {
+    skip: !isAuthenticated,
+    pollingInterval: 60000,
+  });
+  const unreadCount = notifData?.unreadCount || 0;
 
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },

@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   RotateCcw,
 } from "lucide-react";
+import { DeadlineTimer } from "../../components/common/DeadlineTimer";
 import {
   API_BASE_URL,
   useGetAdminCoursesQuery,
@@ -448,13 +449,16 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
                       className="hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
                     >
                       <td className="py-3.5 px-4 font-medium text-slate-900 dark:text-white">
-                        <Link
-                          to={`/admin/submissions/${encodeURIComponent(row.assignmentId)}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="hover:text-sky-600 dark:hover:text-sky-400"
-                        >
-                          {row.title}
-                        </Link>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            to={`/admin/submissions/${encodeURIComponent(row.assignmentId)}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className="hover:text-sky-600 dark:hover:text-sky-400"
+                          >
+                            {row.title}
+                          </Link>
+                          {row.deadlineAt && <DeadlineTimer deadlineAt={row.deadlineAt} />}
+                        </div>
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                         {row.courseTitle || "—"}
@@ -470,8 +474,8 @@ export default function SubmissionsPage(_props?: { initialMode?: "admin" | "stud
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 tabular-nums">
-                        {row.totalSubmissions}
+                      <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 tabular-nums" data-testid="submission-ratio">
+                        {row.submittedCount ?? row.totalSubmissions ?? 0}/{row.totalStudents ?? 0}
                       </td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
                         <span className="inline-flex items-center gap-1.5 text-xs">

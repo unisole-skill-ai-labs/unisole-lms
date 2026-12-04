@@ -53,7 +53,8 @@ const DOC_CODE_EXTS = new Set([
   ".pdf", ".txt", ".md",
   ".py", ".js", ".ts", ".jsx", ".tsx",
   ".java", ".c", ".cpp", ".cs", ".go", ".rs",
-  ".php", ".rb", ".sql", ".html", ".css", ".json", ".zip",
+  ".php", ".rb", ".sql", ".html", ".css", ".json",
+  ".png", ".jpg", ".jpeg", ".webp", ".gif",
 ]);
 const VIDEO_EXTS = new Set([".mp4", ".webm", ".mov"]);
 const MAX_FILES = 5;
