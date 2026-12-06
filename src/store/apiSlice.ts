@@ -78,6 +78,7 @@ export const apiSlice = createApi({
     "Activities",
     "Notes",
     "Cohort",
+    "Certificates",
     "CalendarEvents",
     "DashboardSummary",
     "LessonTranscript",
@@ -1418,6 +1419,39 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["Attendance"],
     }),
+    getAdminCertificates: builder.query({
+      query: (q?: string) =>
+        q && q.trim()
+          ? `/api/admin/certificates?q=${encodeURIComponent(q.trim())}`
+          : `/api/admin/certificates`,
+      providesTags: ["Certificates"],
+    }),
+    createAdminCertificate: builder.mutation({
+      query: (body: any) => ({
+        url: "/api/admin/certificates",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    updateAdminCertificate: builder.mutation({
+      query: ({ id, ...body }: { id: string; [key: string]: any }) => ({
+        url: `/api/admin/certificates/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    deleteAdminCertificate: builder.mutation({
+      query: (id: string) => ({
+        url: `/api/admin/certificates/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    getAdminCertificateQr: builder.query({
+      query: (id: string) => `/api/admin/certificates/${id}/qr`,
+    }),
   }),
 });
 
@@ -1558,4 +1592,9 @@ export const {
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
   useGetAdminUnifiedNotSubmittedQuery,
+  useGetAdminCertificatesQuery,
+  useCreateAdminCertificateMutation,
+  useUpdateAdminCertificateMutation,
+  useDeleteAdminCertificateMutation,
+  useLazyGetAdminCertificateQrQuery,
 } = apiSlice;
