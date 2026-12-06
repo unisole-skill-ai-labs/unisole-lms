@@ -78,6 +78,7 @@ export const apiSlice = createApi({
     "Activities",
     "Notes",
     "Cohort",
+    "Certificates",
     "CalendarEvents",
     "DashboardSummary",
     "LessonTranscript",
@@ -1289,6 +1290,41 @@ export const apiSlice = createApi({
     >({
       query: (lessonId: string) => `/api/lms/lessons/${lessonId}/study-aids`,
     }),
+    getLessonAskAiStatus: builder.query<
+      {
+        available: boolean;
+        hasTranscript: boolean;
+        lessonTitle: string;
+        wordCount: number;
+        hasTimestamps: boolean;
+        processingStatus: string | null;
+      },
+      string
+    >({
+      query: (lessonId: string) => `/api/lms/lessons/${lessonId}/ask-ai/status`,
+    }),
+    askLessonAi: builder.mutation<
+      {
+        answer: string;
+        references: Array<{ chunkLabel: string; quote: string; startSec: number | null }>;
+        suggestedFollowUps: string[];
+        lessonTitle: string;
+        hasTranscript: boolean;
+        provider: string;
+        model: string;
+      },
+      {
+        lessonId: string;
+        question: string;
+        history?: Array<{ role: "user" | "assistant"; content: string }>;
+      }
+    >({
+      query: ({ lessonId, question, history }) => ({
+        url: `/api/lms/lessons/${lessonId}/ask-ai`,
+        method: "POST",
+        body: { question, history },
+      }),
+    }),
     refineLessonAiStudyDraft: builder.mutation({
       query: ({
         lessonId,
@@ -1418,6 +1454,39 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["Attendance"],
     }),
+    getAdminCertificates: builder.query({
+      query: (q?: string) =>
+        q && q.trim()
+          ? `/api/admin/certificates?q=${encodeURIComponent(q.trim())}`
+          : `/api/admin/certificates`,
+      providesTags: ["Certificates"],
+    }),
+    createAdminCertificate: builder.mutation({
+      query: (body: any) => ({
+        url: "/api/admin/certificates",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    updateAdminCertificate: builder.mutation({
+      query: ({ id, ...body }: { id: string; [key: string]: any }) => ({
+        url: `/api/admin/certificates/${id}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    deleteAdminCertificate: builder.mutation({
+      query: (id: string) => ({
+        url: `/api/admin/certificates/${id}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
+    getAdminCertificateQr: builder.query({
+      query: (id: string) => `/api/admin/certificates/${id}/qr`,
+    }),
   }),
 });
 
@@ -1534,6 +1603,8 @@ export const {
   useUnpublishLessonAiStudyToolMutation,
   useDeleteLessonAiStudyToolMutation,
   useGetStudentLessonStudyAidsQuery,
+  useGetLessonAskAiStatusQuery,
+  useAskLessonAiMutation,
   useRefineLessonAiStudyDraftMutation,
   useGetStudentSmartBoardLecturesQuery,
   useGetStudentSmartBoardLessonQuery,
@@ -1558,4 +1629,9 @@ export const {
   useMarkNotificationReadMutation,
   useMarkAllNotificationsReadMutation,
   useGetAdminUnifiedNotSubmittedQuery,
+  useGetAdminCertificatesQuery,
+  useCreateAdminCertificateMutation,
+  useUpdateAdminCertificateMutation,
+  useDeleteAdminCertificateMutation,
+  useLazyGetAdminCertificateQrQuery,
 } = apiSlice;

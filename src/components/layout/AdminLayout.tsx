@@ -17,6 +17,7 @@ import {
   Moon,
   Menu,
   X,
+  Award,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -138,6 +139,12 @@ export default function AdminLayout() {
             name: "Live Attendance",
             path: "/admin/attendance",
             icon: CalendarCheck,
+            end: false,
+          },
+          {
+            name: "Certificates",
+            path: "/admin/certificates",
+            icon: Award,
             end: false,
           },
         ]
