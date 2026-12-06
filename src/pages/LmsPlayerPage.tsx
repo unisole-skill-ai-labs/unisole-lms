@@ -2711,17 +2711,60 @@ export default function LmsPlayerPage() {
                         })}
                       </div>
 
-                      {quizSubmitted && (
-                        <div
-                          className={`p-3 rounded-xl text-xs font-medium ${
-                            isCorrect
-                              ? "bg-emerald-100/70 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "bg-rose-100/70 text-rose-900 dark:bg-rose-950/60 dark:text-rose-300"
-                          }`}
-                        >
-                          <p className="font-bold">{isCorrect ? "Correct!" : "Incorrect"}</p>
-                        </div>
-                      )}
+                      {quizSubmitted && (() => {
+                        const qAny = q as any;
+                        const optionExplanations: string[] | undefined = Array.isArray(qAny.optionExplanations)
+                          ? qAny.optionExplanations
+                          : undefined;
+                        const selectedReason =
+                          typeof userAnswer === "number" ? optionExplanations?.[userAnswer] : undefined;
+                        const correctReason =
+                          optionExplanations?.[q.correctOptionIndex] || qAny.explanation;
+                        const correctOptionText = q.options?.[q.correctOptionIndex];
+
+                        return (
+                          <div
+                            className={`p-3.5 rounded-xl text-xs space-y-1.5 ${
+                              isCorrect
+                                ? "bg-emerald-100/70 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
+                                : "bg-rose-100/70 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200"
+                            }`}
+                          >
+                            <p className="font-bold">
+                              {isCorrect ? "Correct!" : "Incorrect"}
+                            </p>
+                            {isCorrect ? (
+                              correctReason && (
+                                <p className="leading-relaxed">
+                                  <span className="font-semibold">Why it&apos;s right: </span>
+                                  {correctReason}
+                                </p>
+                              )
+                            ) : (
+                              <>
+                                {selectedReason && (
+                                  <p className="leading-relaxed">
+                                    <span className="font-semibold">Why your answer is incorrect: </span>
+                                    {selectedReason}
+                                  </p>
+                                )}
+                                {correctOptionText && (
+                                  <p className="leading-relaxed">
+                                    <span className="font-semibold">Correct answer: </span>
+                                    {correctOptionText}
+                                  </p>
+                                )}
+                                {correctReason && (
+                                  <p className="leading-relaxed">
+                                    <span className="font-semibold">Why it&apos;s right: </span>
+                                    {correctReason}
+                                  </p>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   );
                 })}
@@ -2811,6 +2854,7 @@ export default function LmsPlayerPage() {
 
               <AssignmentSubmissionPanel
                 assignmentId={selectedLesson.id}
+                courseId={pathwayId}
                 onSubmitted={() => markLessonComplete(selectedLesson.id)}
               />
             </div>

@@ -18,6 +18,7 @@ import {
 import { useDispatch } from "react-redux";
 import { API_BASE_URL, apiSlice } from "../../store/apiSlice";
 import PdfViewer from "./PdfViewer";
+import AssignmentDoubtPanel from "./AssignmentDoubtPanel";
 
 interface SubmissionFileMeta {
   index: number;
@@ -46,6 +47,8 @@ export interface AssignmentSubmissionRecord {
 
 interface AssignmentSubmissionPanelProps {
   assignmentId: string;
+  courseId?: string;
+  questionCount?: number;
   onSubmitted?: () => void;
 }
 
@@ -144,6 +147,8 @@ function checkVideoDurationBrowser(file: File): Promise<number | null> {
 
 export default function AssignmentSubmissionPanel({
   assignmentId,
+  courseId,
+  questionCount,
   onSubmitted,
 }: AssignmentSubmissionPanelProps) {
   const dispatch = useDispatch();
@@ -739,6 +744,12 @@ export default function AssignmentSubmissionPanel({
           </div>
         </form>
       )}
+
+      <AssignmentDoubtPanel
+        assignmentId={assignmentId}
+        courseId={courseId}
+        questionCount={questionCount}
+      />
     </div>
   );
 }
