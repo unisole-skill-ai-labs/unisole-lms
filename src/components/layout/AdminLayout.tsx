@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Award,
+  MessageSquare,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -126,6 +127,12 @@ export default function AdminLayout() {
             icon: ClipboardCheck,
             end: false,
             badge: toReviewCount > 0 ? toReviewCount : undefined,
+          },
+          {
+            name: "Doubts",
+            path: "/admin/doubts",
+            icon: MessageSquare,
+            end: false,
           },
         ]
       : []),
