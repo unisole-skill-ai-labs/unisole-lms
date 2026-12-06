@@ -1290,6 +1290,41 @@ export const apiSlice = createApi({
     >({
       query: (lessonId: string) => `/api/lms/lessons/${lessonId}/study-aids`,
     }),
+    getLessonAskAiStatus: builder.query<
+      {
+        available: boolean;
+        hasTranscript: boolean;
+        lessonTitle: string;
+        wordCount: number;
+        hasTimestamps: boolean;
+        processingStatus: string | null;
+      },
+      string
+    >({
+      query: (lessonId: string) => `/api/lms/lessons/${lessonId}/ask-ai/status`,
+    }),
+    askLessonAi: builder.mutation<
+      {
+        answer: string;
+        references: Array<{ chunkLabel: string; quote: string; startSec: number | null }>;
+        suggestedFollowUps: string[];
+        lessonTitle: string;
+        hasTranscript: boolean;
+        provider: string;
+        model: string;
+      },
+      {
+        lessonId: string;
+        question: string;
+        history?: Array<{ role: "user" | "assistant"; content: string }>;
+      }
+    >({
+      query: ({ lessonId, question, history }) => ({
+        url: `/api/lms/lessons/${lessonId}/ask-ai`,
+        method: "POST",
+        body: { question, history },
+      }),
+    }),
     refineLessonAiStudyDraft: builder.mutation({
       query: ({
         lessonId,
@@ -1568,6 +1603,8 @@ export const {
   useUnpublishLessonAiStudyToolMutation,
   useDeleteLessonAiStudyToolMutation,
   useGetStudentLessonStudyAidsQuery,
+  useGetLessonAskAiStatusQuery,
+  useAskLessonAiMutation,
   useRefineLessonAiStudyDraftMutation,
   useGetStudentSmartBoardLecturesQuery,
   useGetStudentSmartBoardLessonQuery,

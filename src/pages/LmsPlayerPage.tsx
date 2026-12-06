@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "rea
 
 const HlsVideoPlayer = lazy(() => import("../components/lms/HlsVideoPlayer"));
 const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
+const AskUnisoleAiPanel = lazy(() => import("../components/lms/AskUnisoleAiPanel"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -2441,6 +2442,10 @@ export default function LmsPlayerPage() {
 
               {selectedLesson?.id && !isQuiz && !isAssignment && (
                 <Suspense fallback={null}>
+                  <AskUnisoleAiPanel
+                    lessonId={selectedLesson.id}
+                    lessonTitle={cleanLessonTitle(selectedLesson.title || "Lesson")}
+                  />
                   <LessonStudyAidsPanels
                     lessonId={selectedLesson.id}
                     courseTitle={courseTitle}
@@ -2531,6 +2536,10 @@ export default function LmsPlayerPage() {
 
               {selectedLesson?.id && !isQuiz && !isAssignment && (
                 <Suspense fallback={null}>
+                  <AskUnisoleAiPanel
+                    lessonId={selectedLesson.id}
+                    lessonTitle={cleanLessonTitle(selectedLesson.title || "Lesson")}
+                  />
                   <LessonStudyAidsPanels
                     lessonId={selectedLesson.id}
                     courseTitle={courseTitle}
