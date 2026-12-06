@@ -41,14 +41,16 @@ export default function AssignmentDoubtPanel({
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedQuestions, setSelectedQuestions] = useState<number[]>([]);
   const [customQ, setCustomQ] = useState("");
-  const [maxQ, setMaxQ] = useState(() => Math.max(questionCount || 10, 5));
+  const [customQuestions, setCustomQuestions] = useState<number[]>([]);
+  const baseCount = Math.min(Math.max(questionCount || 10, 5), 20);
   const [doubtText, setDoubtText] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    setMaxQ(Math.max(questionCount || 10, 5));
-  }, [questionCount, assignmentId]);
+    setCustomQuestions([]);
+    setSelectedQuestions([]);
+  }, [assignmentId]);
 
   const fetchDoubts = async () => {
     const token = getAuthToken();
@@ -83,9 +85,15 @@ export default function AssignmentDoubtPanel({
   };
 
   const handleAddCustomQuestion = () => {
+    setErrorMsg(null);
     const parsed = parseInt(customQ.trim(), 10);
-    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 200) return;
-    if (parsed > maxQ) setMaxQ(parsed);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 100) {
+      setErrorMsg("Question number must be between 1 and 100.");
+      return;
+    }
+    if (parsed > baseCount && !customQuestions.includes(parsed)) {
+      setCustomQuestions((prev) => [...prev, parsed].sort((a, b) => a - b));
+    }
     if (!selectedQuestions.includes(parsed)) {
       setSelectedQuestions((prev) => [...prev, parsed].sort((a, b) => a - b));
     }
@@ -184,7 +192,10 @@ export default function AssignmentDoubtPanel({
                     </span>
                   </label>
                   <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
-                    {Array.from({ length: maxQ }, (_, i) => i + 1).map((qNum) => {
+                    {[
+                      ...Array.from({ length: baseCount }, (_, i) => i + 1),
+                      ...customQuestions,
+                    ].map((qNum) => {
                       const active = selectedQuestions.includes(qNum);
                       return (
                         <button
@@ -206,10 +217,10 @@ export default function AssignmentDoubtPanel({
                     <input
                       type="number"
                       min={1}
-                      max={200}
+                      max={100}
                       value={customQ}
                       onChange={(e) => setCustomQ(e.target.value)}
-                      placeholder="Other Q# (e.g. 12)"
+                      placeholder="Other Q# (1-100)"
                       className="w-44 px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-sky-500"
                     />
                     <button
