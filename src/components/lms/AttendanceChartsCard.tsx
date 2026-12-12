@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarCheck, CheckCircle2, Clock, XCircle, BarChart3 } from "lucide-react";
 import { useGetMyAttendanceQuery } from "../../store/apiSlice";
 
@@ -32,10 +32,39 @@ export default function AttendanceChartsCard({
   };
   const records: any[] = data?.records || [];
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [maxVisibleBars, setMaxVisibleBars] = useState<number>(10);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateCapacity = (width: number) => {
+      if (width <= 0) return;
+      // Each bar slot needs ~42px (date label + gap) to sit cleanly without clipping or overflowing
+      const slotWidth = 42;
+      const gap = 8;
+      const fit = Math.floor((width + gap) / (slotWidth + gap));
+      setMaxVisibleBars(Math.max(4, Math.min(12, fit)));
+    };
+
+    updateCapacity(el.clientWidth);
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          updateCapacity(entry.contentRect.width);
+        }
+      });
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+  }, [records.length]);
+
   const chartBars = useMemo(() => {
-    // Show up to 12 most recent sessions chronologically (oldest -> newest)
-    return [...records].slice(0, 12).reverse();
-  }, [records]);
+    // Show only the most recent sessions that fit inside the chart container (oldest -> newest)
+    return [...records].slice(0, maxVisibleBars).reverse();
+  }, [records, maxVisibleBars]);
 
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
@@ -167,17 +196,17 @@ export default function AttendanceChartsCard({
             </div>
 
             {/* Session-by-Session Bar Chart */}
-            <div className="md:col-span-2 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
+            <div className="md:col-span-2 min-w-0 overflow-hidden p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 truncate">
                   Session Attendance % (Recent {chartBars.length})
                 </span>
-                <span className="text-[11px] font-semibold text-zinc-500">
+                <span className="text-[11px] font-semibold text-zinc-500 shrink-0">
                   Avg Duration: <strong className="text-zinc-900 dark:text-zinc-100">{summary.avgAttendedPercentage}%</strong>
                 </span>
               </div>
 
-              <div className="flex items-end gap-2 h-28 pt-2">
+              <div ref={containerRef} className="flex items-end gap-2 h-28 pt-2 w-full min-w-0 overflow-hidden">
                 {chartBars.map((bar) => {
                   const pct = bar.status === "ABSENT" ? 8 : Math.max(12, bar.attendedPercentage || 0);
                   const dateLabel = new Date(bar.sessionDate).toLocaleDateString("en-IN", {
@@ -193,7 +222,7 @@ export default function AttendanceChartsCard({
                   return (
                     <div
                       key={bar.id}
-                      className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group"
+                      className="flex-1 min-w-0 flex flex-col items-center gap-1.5 h-full justify-end group"
                       title={`${bar.title} (${dateLabel}) — ${bar.status} (${bar.attendedPercentage}%)`}
                     >
                       <span className="text-[9px] font-mono font-bold text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
