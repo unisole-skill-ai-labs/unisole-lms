@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { CalendarCheck, CheckCircle2, Clock, XCircle, BarChart3 } from "lucide-react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { CalendarCheck, CheckCircle2, Clock, XCircle, BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGetMyAttendanceQuery } from "../../store/apiSlice";
 
 function formatDuration(seconds: number): string {
@@ -32,10 +32,39 @@ export default function AttendanceChartsCard({
   };
   const records: any[] = data?.records || [];
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
   const chartBars = useMemo(() => {
-    // Show up to 12 most recent sessions chronologically (oldest -> newest)
-    return [...records].slice(0, 12).reverse();
+    // Chronological order (oldest -> newest) so latest 5 appear on the right
+    return [...records].reverse();
   }, [records]);
+
+  const updateScrollButtons = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 4);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  };
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    // Start scrolled to the rightmost end to show the last 5 classes
+    el.scrollLeft = el.scrollWidth;
+    updateScrollButtons();
+  }, [chartBars.length]);
+
+  const scrollByStep = (direction: "left" | "right") => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const step = Math.max(160, el.clientWidth * 0.8);
+    el.scrollBy({
+      left: direction === "left" ? -step : step,
+      behavior: "smooth",
+    });
+  };
 
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
@@ -167,17 +196,47 @@ export default function AttendanceChartsCard({
             </div>
 
             {/* Session-by-Session Bar Chart */}
-            <div className="md:col-span-2 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300">
-                  Session Attendance % (Recent {chartBars.length})
+            <div className="md:col-span-2 min-w-0 overflow-hidden p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 truncate">
+                  Session Attendance % (Last {Math.min(5, chartBars.length)})
                 </span>
-                <span className="text-[11px] font-semibold text-zinc-500">
-                  Avg Duration: <strong className="text-zinc-900 dark:text-zinc-100">{summary.avgAttendedPercentage}%</strong>
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-semibold text-zinc-500">
+                    Avg Duration: <strong className="text-zinc-900 dark:text-zinc-100">{summary.avgAttendedPercentage}%</strong>
+                  </span>
+                  {chartBars.length > 5 && (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => scrollByStep("left")}
+                        disabled={!canScrollLeft}
+                        aria-label="Scroll to older classes"
+                        title="Older classes"
+                        className="p-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 disabled:opacity-35 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:cursor-default transition-colors"
+                      >
+                        <ChevronLeft className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => scrollByStep("right")}
+                        disabled={!canScrollRight}
+                        aria-label="Scroll to newer classes"
+                        title="Newer classes"
+                        className="p-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-600 dark:text-zinc-300 disabled:opacity-35 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer disabled:cursor-default transition-colors"
+                      >
+                        <ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
 
-              <div className="flex items-end gap-2 h-28 pt-2">
+              <div
+                ref={scrollRef}
+                onScroll={updateScrollButtons}
+                className="flex items-end gap-2 h-28 pt-2 w-full min-w-0 overflow-x-auto scroll-smooth [scrollbar-width:thin]"
+              >
                 {chartBars.map((bar) => {
                   const pct = bar.status === "ABSENT" ? 8 : Math.max(12, bar.attendedPercentage || 0);
                   const dateLabel = new Date(bar.sessionDate).toLocaleDateString("en-IN", {
@@ -193,7 +252,11 @@ export default function AttendanceChartsCard({
                   return (
                     <div
                       key={bar.id}
-                      className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group"
+                      className={`${
+                        chartBars.length > 5
+                          ? "shrink-0 w-[calc((100%-32px)/5)] min-w-[48px]"
+                          : "flex-1 min-w-0"
+                      } flex flex-col items-center gap-1.5 h-full justify-end group`}
                       title={`${bar.title} (${dateLabel}) — ${bar.status} (${bar.attendedPercentage}%)`}
                     >
                       <span className="text-[9px] font-mono font-bold text-zinc-500 opacity-0 group-hover:opacity-100 transition-opacity">
