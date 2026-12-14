@@ -6,6 +6,7 @@ interface HlsVideoPlayerProps {
   lessonId: string;
   title?: string;
   onWatched?: () => void;
+  onError?: () => void;
 }
 
 interface QualityOption {
@@ -35,10 +36,12 @@ function writeSavedQuality(val: "auto" | number) {
   }
 }
 
-export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoPlayerProps) {
+export default function HlsVideoPlayer({ lessonId, title, onWatched, onError }: HlsVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<any>(null);
   const hasFiredWatchedRef = useRef(false);
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
 
   useEffect(() => {
     hasFiredWatchedRef.current = false;
@@ -144,6 +147,7 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
         const manifestUrl = res?.manifestUrl;
         if (!manifestUrl) {
           setErrorMsg("Video stream is unavailable.");
+          onErrorRef.current?.();
           return;
         }
         scheduleTokenRefresh(res?.ttlSeconds);
@@ -302,16 +306,19 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
                 ? "Video segment not found. This video may need to be re-uploaded."
                 : "Playback was interrupted while loading the video stream."
             );
+            onErrorRef.current?.();
           });
         } else if (videoEl.canPlayType("application/vnd.apple.mpegurl")) {
           // Native HLS fallback (iOS Safari manages ABR natively)
           videoEl.src = manifestUrl;
         } else {
           setErrorMsg("Your browser does not support adaptive HLS playback.");
+          onErrorRef.current?.();
         }
       } catch (err: any) {
         if (!cancelled) {
           setErrorMsg(err?.data?.error || err?.message || "Failed to load video access.");
+          onErrorRef.current?.();
         }
       }
     }
@@ -452,6 +459,10 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
           }
         }}
         onPlay={() => setNeedsClickToPlay(false)}
+        onError={() => {
+          setErrorMsg("Playback was interrupted while loading the video stream.");
+          onErrorRef.current?.();
+        }}
         onContextMenu={(e) => e.preventDefault()}
         className="w-full h-full object-contain"
       />

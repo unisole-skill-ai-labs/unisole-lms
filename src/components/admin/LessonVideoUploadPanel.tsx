@@ -595,6 +595,26 @@ export default function LessonVideoUploadPanel({
 
   return (
     <div className="space-y-3 pt-2">
+      {/* Always-available Video / YouTube Unlisted Link input (works alongside or without Azure HLS) */}
+      <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#070A11] space-y-1.5">
+        <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          Video Link (YouTube Unlisted or MP4 — {statusKey === "READY" ? "Backup if Azure is unavailable" : "Optional direct link"})
+        </label>
+        <input
+          type="url"
+          data-testid="lesson-video-url-input"
+          value={videoUrl}
+          onChange={(e) => onVideoUrlChange(e.target.value)}
+          placeholder="https://youtu.be/... or https://www.youtube.com/watch?v=..."
+          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b101b] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 font-mono"
+        />
+        <p className="text-[10px] text-slate-400">
+          {statusKey === "READY"
+            ? "Saved alongside your uploaded video as an automatic fallback if Azure fails. Click Save Lesson to store."
+            : "Paste a YouTube Unlisted link (plays inside Unisole's custom player) or upload an HLS folder below."}
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
