@@ -98,6 +98,7 @@ export default function StealthYouTubePlayer({
   onWatchedRef.current = onWatched;
 
   const [isReady, setIsReady] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -109,6 +110,7 @@ export default function StealthYouTubePlayer({
   useEffect(() => {
     hasFiredWatchedRef.current = false;
     setIsReady(false);
+    setHasStarted(false);
     setIsPlaying(false);
     setCurrentTime(0);
     setDuration(0);
@@ -157,7 +159,6 @@ export default function StealthYouTubePlayer({
             disablekb: 1,
             fs: 0,
             iv_load_policy: 3,
-            modestbranding: 1,
             playsinline: 1,
             rel: 0,
             origin: window.location.origin,
@@ -176,6 +177,7 @@ export default function StealthYouTubePlayer({
               const state = e.data;
               const playing = state === YT.PlayerState.PLAYING;
               setIsPlaying(playing);
+              if (playing) setHasStarted(true);
               const dur = Number(e.target.getDuration?.() || 0);
               if (dur > 0) setDuration(dur);
 
@@ -322,55 +324,46 @@ export default function StealthYouTubePlayer({
     <div
       ref={wrapperRef}
       data-testid="stealth-youtube-player"
-      onContextMenu={(e) => e.preventDefault()}
-      className="w-full h-full relative bg-black select-none overflow-hidden group"
+      className="w-full h-full flex flex-col bg-black select-none overflow-hidden"
     >
-      {/* YouTube IFrame mount (controls=0, nocookie host) */}
-      <div ref={mountRef} className="w-full h-full pointer-events-none" />
+      {/* Video frame */}
+      <div className="flex-1 min-h-0 relative bg-black">
+        {/* YouTube IFrame mount (controls=0, nocookie host) */}
+        <div ref={mountRef} className="w-full h-full" />
 
-      {/* Protective overlay: opaque Unisole cover when unstarted/paused to hide YouTube UI */}
-      <div
-        onClick={togglePlay}
-        onDoubleClick={toggleFullscreen}
-        onContextMenu={(e) => e.preventDefault()}
-        className={`absolute inset-0 bottom-11 z-10 cursor-pointer flex flex-col items-center justify-center gap-3 transition-opacity duration-200 ${
-          !isReady || !isPlaying
-            ? "bg-slate-950/95 backdrop-blur-md"
-            : "bg-transparent"
-        }`}
-      >
-        {!isReady && (
-          <div className="flex flex-col items-center justify-center gap-2.5">
-            <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
-            <span className="text-xs font-medium text-slate-400">Loading lecture...</span>
-          </div>
-        )}
-        {isReady && !isPlaying && (
-          <div className="flex flex-col items-center justify-center gap-3 px-6 text-center">
-            <div className="w-16 h-16 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-2xl shadow-sky-500/25 transition-transform hover:scale-105">
-              <Play className="w-7 h-7 fill-current ml-0.5" />
-            </div>
-            {title && (
-              <p className="text-sm font-semibold text-slate-100 max-w-md line-clamp-2">
-                {title}
-              </p>
+        {/* Pre-playback poster cover: shown ONLY before first play, removed permanently once started */}
+        {!hasStarted && (
+          <div
+            onClick={togglePlay}
+            onDoubleClick={toggleFullscreen}
+            className="absolute inset-0 z-10 cursor-pointer flex flex-col items-center justify-center gap-3 bg-slate-950/95 backdrop-blur-md"
+          >
+            {!isReady ? (
+              <div className="flex flex-col items-center justify-center gap-2.5">
+                <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+                <span className="text-xs font-medium text-slate-400">Loading lecture...</span>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 text-center">
+                <div className="w-16 h-16 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-2xl shadow-sky-500/25 transition-transform hover:scale-105">
+                  <Play className="w-7 h-7 fill-current ml-0.5" />
+                </div>
+                {title && (
+                  <p className="text-sm font-semibold text-slate-100 max-w-md line-clamp-2">
+                    {title}
+                  </p>
+                )}
+                <span className="text-[11px] font-medium text-slate-400">
+                  Click to play
+                </span>
+              </div>
             )}
-            <span className="text-[11px] font-medium text-slate-400">
-              Click to play
-            </span>
           </div>
         )}
       </div>
 
-      {/* Custom Unisole Bottom Control Bar */}
-      <div
-        onContextMenu={(e) => e.preventDefault()}
-        className={`absolute inset-x-0 bottom-0 z-20 px-3 pt-3 pb-2.5 flex items-center gap-2.5 text-white ${
-          !isReady || !isPlaying
-            ? "bg-slate-950 border-t border-white/10"
-            : "bg-gradient-to-t from-black/95 via-black/85 to-transparent"
-        }`}
-      >
+      {/* Custom Unisole Control Bar (sits below the video frame, never over YouTube UI) */}
+      <div className="shrink-0 bg-slate-950 border-t border-white/10 px-3 py-2 flex items-center gap-2.5 text-white">
         <button
           type="button"
           onClick={togglePlay}
