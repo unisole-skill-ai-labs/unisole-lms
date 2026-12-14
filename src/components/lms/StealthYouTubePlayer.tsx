@@ -328,21 +328,36 @@ export default function StealthYouTubePlayer({
       {/* YouTube IFrame mount (controls=0, nocookie host) */}
       <div ref={mountRef} className="w-full h-full pointer-events-none" />
 
-      {/* Protective transparent overlay: blocks right-click & direct YouTube clicks */}
+      {/* Protective overlay: opaque Unisole cover when unstarted/paused to hide YouTube UI */}
       <div
         onClick={togglePlay}
         onDoubleClick={toggleFullscreen}
         onContextMenu={(e) => e.preventDefault()}
-        className="absolute inset-0 bottom-12 z-10 cursor-pointer flex items-center justify-center"
+        className={`absolute inset-0 bottom-11 z-10 cursor-pointer flex flex-col items-center justify-center gap-3 transition-opacity duration-200 ${
+          !isReady || !isPlaying
+            ? "bg-slate-950/95 backdrop-blur-md"
+            : "bg-transparent"
+        }`}
       >
         {!isReady && (
-          <div className="flex items-center justify-center bg-black/70 inset-0 absolute">
+          <div className="flex flex-col items-center justify-center gap-2.5">
             <Loader2 className="w-8 h-8 text-sky-400 animate-spin" />
+            <span className="text-xs font-medium text-slate-400">Loading lecture...</span>
           </div>
         )}
         {isReady && !isPlaying && (
-          <div className="w-14 h-14 rounded-full bg-sky-500/90 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-xl transition-transform hover:scale-105">
-            <Play className="w-6 h-6 fill-current ml-0.5" />
+          <div className="flex flex-col items-center justify-center gap-3 px-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 flex items-center justify-center shadow-2xl shadow-sky-500/25 transition-transform hover:scale-105">
+              <Play className="w-7 h-7 fill-current ml-0.5" />
+            </div>
+            {title && (
+              <p className="text-sm font-semibold text-slate-100 max-w-md line-clamp-2">
+                {title}
+              </p>
+            )}
+            <span className="text-[11px] font-medium text-slate-400">
+              Click to play
+            </span>
           </div>
         )}
       </div>
@@ -350,7 +365,11 @@ export default function StealthYouTubePlayer({
       {/* Custom Unisole Bottom Control Bar */}
       <div
         onContextMenu={(e) => e.preventDefault()}
-        className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-3 pt-4 pb-2.5 flex items-center gap-2.5 text-white"
+        className={`absolute inset-x-0 bottom-0 z-20 px-3 pt-3 pb-2.5 flex items-center gap-2.5 text-white ${
+          !isReady || !isPlaying
+            ? "bg-slate-950 border-t border-white/10"
+            : "bg-gradient-to-t from-black/95 via-black/85 to-transparent"
+        }`}
       >
         <button
           type="button"
