@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 
 const HlsVideoPlayer = lazy(() => import("../components/lms/HlsVideoPlayer"));
+const StealthYouTubePlayer = lazy(() => import("../components/lms/StealthYouTubePlayer"));
 const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
 const AskUnisoleAiPanel = lazy(() => import("../components/lms/AskUnisoleAiPanel"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -619,16 +620,19 @@ export default function LmsPlayerPage() {
   const [quizError, setQuizError] = useState<string | null>(null);
 
   // Lesson Type Resolution Flags
-  const isHlsVideo =
-    ["AZURE_HLS", "AZURE_MP4"].includes((selectedLesson as any)?.videoProvider) &&
-    (selectedLesson as any)?.videoStatus === "READY";
-  const hasRealVideo =
-    isHlsVideo ||
-    !!(
-      selectedLesson?.videoUrl?.trim() &&
+  const [hlsFailedLessonId, setHlsFailedLessonId] = useState<string | null>(null);
+  const hasFallbackVideoUrl = Boolean(
+    selectedLesson?.videoUrl?.trim() &&
       !selectedLesson.videoUrl.includes("dQw4w9WgXcQ") &&
       getEmbedVideoUrl(selectedLesson.videoUrl)
-    );
+  );
+  const isHlsVideo =
+    ["AZURE_HLS", "AZURE_MP4"].includes((selectedLesson as any)?.videoProvider) &&
+    (selectedLesson as any)?.videoStatus === "READY" &&
+    !(hlsFailedLessonId === selectedLesson?.id && hasFallbackVideoUrl);
+  const hasRealVideo =
+    isHlsVideo ||
+    hasFallbackVideoUrl;
   const isFolder = selectedLesson?.type === "folder" || (selectedLesson as any)?.category === "FOLDER";
   const isLive = !isFolder && (selectedLesson?.type === "live" || (selectedLesson as any)?.category === "LIVE");
   const isVideo = !isFolder && !isLive && hasRealVideo && (selectedLesson?.type === "video" || (selectedLesson as any)?.category === "LECTURE");
@@ -2386,17 +2390,27 @@ export default function LmsPlayerPage() {
                           lessonId={selectedLesson.id}
                           title={selectedLesson?.title || "Curriculum Video"}
                           onWatched={() => markLessonComplete(selectedLesson.id)}
+                          onError={() => {
+                            if (hasFallbackVideoUrl && selectedLesson?.id) {
+                              setHlsFailedLessonId(selectedLesson.id);
+                            }
+                          }}
                         />
                       </Suspense>
                     ) : (
-                      <iframe
-                        src={getEmbedVideoUrl(selectedLesson?.videoUrl)}
-                        title={selectedLesson?.title || "Curriculum Video"}
-                        className="w-full h-full border-0 absolute inset-0"
-                        loading="lazy"
-                        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                      />
+                      <Suspense
+                        fallback={
+                          <div className="w-full h-full flex items-center justify-center bg-black text-slate-400 text-xs">
+                            Loading video player...
+                          </div>
+                        }
+                      >
+                        <StealthYouTubePlayer
+                          videoUrl={selectedLesson?.videoUrl || ""}
+                          title={selectedLesson?.title || "Curriculum Video"}
+                          onWatched={() => markLessonComplete(selectedLesson.id)}
+                        />
+                      </Suspense>
                     )}
                   </div>
                 </div>
