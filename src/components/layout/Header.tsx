@@ -18,13 +18,14 @@ import {
   Newspaper,
   CheckCircle2,
   Bell,
+  AlertCircle,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
 import Button from "../ui/Button";
 import LearnerDrawer from "./LearnerDrawer";
 import { prefetchByPath, getPrefetchHandlers } from "../../utils/routePrefetch";
-import { useGetNotificationsQuery } from "../../store/apiSlice";
+import { useGetNotificationsQuery, useGetMyDuesQuery } from "../../store/apiSlice";
 
 export default function Header() {
   const { isAuthenticated, user } = useSelector((state: any) => state.auth);
@@ -42,6 +43,12 @@ export default function Header() {
     pollingInterval: 60000,
   });
   const unreadCount = notifData?.unreadCount || 0;
+
+  const { data: duesData } = useGetMyDuesQuery(undefined, {
+    skip: !isAuthenticated,
+  });
+  const dues = duesData?.dues || [];
+  const totalDuePaise = dues.reduce((sum, d) => sum + (Number(d.totalPaise) || 0), 0);
 
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },
@@ -148,8 +155,19 @@ export default function Header() {
               </nav>
             </div>
 
-            {/* Right Controls: Notifications Bell, Theme Toggle, Auth */}
+            {/* Right Controls: Fees Due Pill, Notifications Bell, Theme Toggle, Auth */}
             <div className="flex items-center gap-1 sm:gap-2">
+              {isAuthenticated && dues.length > 0 && (
+                <Link
+                  to="/profile"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold transition-colors whitespace-nowrap"
+                  title="You have pending fees due. Click to pay now."
+                >
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>Fees Due: ₹{Math.round(totalDuePaise / 100).toLocaleString("en-IN")}</span>
+                </Link>
+              )}
+
               {/* Notifications Bell Icon */}
               {isAuthenticated && (
                 <Link

@@ -11,13 +11,19 @@ import {
   Play,
   GraduationCap,
   KeyRound,
+  AlertCircle,
+  CreditCard,
+  Loader2,
+  Calendar,
 } from "lucide-react";
 import { updateUser, logout, setCredentials } from "../store/authSlice";
 import {
+  API_BASE_URL,
   useUpdateProfileMutation,
   useGetMyPathwaysQuery,
   useGetStudentProgressQuery,
   useChangePasswordMutation,
+  useGetMyDuesQuery,
 } from "../store/apiSlice";
 import Button from "../components/ui/Button";
 import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
@@ -64,8 +70,20 @@ function EnrolledCourseRow({ item }: { item: any }) {
   );
 }
 
+function loadRazorpayScript(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if ((window as any).Razorpay) return resolve(true);
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
+}
+
 export default function ProfilePage() {
-  const { user } = useSelector((state: any) => state.auth);
+  const { user, token } = useSelector((state: any) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [updateProfileApi, { isLoading: isUpdating }] = useUpdateProfileMutation();
@@ -73,6 +91,102 @@ export default function ProfilePage() {
   const { data: myPathways = [], isLoading: isPathwaysLoading } = useGetMyPathwaysQuery(undefined, {
     skip: !user,
   });
+  const { data: duesData, refetch: refetchDues } = useGetMyDuesQuery(undefined, {
+    skip: !user,
+  });
+  const dues = duesData?.dues || [];
+  const [payingOrderId, setPayingOrderId] = useState<string | null>(null);
+  const [duePayError, setDuePayError] = useState<string | null>(null);
+  const [duePaySuccess, setDuePaySuccess] = useState<string | null>(null);
+
+  const handlePayDue = async (due: {
+    orderId: string;
+    orderNumber: string;
+    totalPaise: number;
+    itemTitle: string;
+  }) => {
+    setDuePayError(null);
+    setDuePaySuccess(null);
+    setPayingOrderId(due.orderId);
+
+    try {
+      const authToken = token || localStorage.getItem("unisole-app:token") || "";
+      const res = await fetch(`${API_BASE_URL}/api/orders/${due.orderId}/pay-due`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.checkout) {
+        throw new Error(data?.message || data?.error || "Unable to start payment.");
+      }
+
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        throw new Error("Could not load Razorpay checkout. Please check your internet connection.");
+      }
+
+      const { checkout } = data;
+      const keyId =
+        checkout.keyId || (import.meta as any).env?.VITE_RAZORPAY_KEY_ID || "";
+
+      const rzp = new (window as any).Razorpay({
+        key: keyId,
+        amount: checkout.amountPaise,
+        currency: checkout.currency || "INR",
+        name: "Unisole",
+        description: due.itemTitle || "Course Fee Payment",
+        order_id: checkout.razorpayOrderId,
+        prefill: {
+          name: checkout.customerName || user?.fullName || "",
+          email: checkout.customerEmail || user?.email || "",
+          contact: checkout.customerPhone || user?.phone || "",
+        },
+        theme: { color: "#2563eb" },
+        modal: {
+          ondismiss: () => setPayingOrderId(null),
+        },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verifyRes = await fetch(`${API_BASE_URL}/api/payments/verify`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+              },
+              body: JSON.stringify({
+                providerOrderId: response.razorpay_order_id,
+                providerPaymentId: response.razorpay_payment_id,
+                providerSignature: response.razorpay_signature,
+                orderId: checkout.orderId,
+                phone: checkout.customerPhone || user?.phone,
+              }),
+            });
+            const verifyData = await verifyRes.json();
+            if (!verifyRes.ok) {
+              throw new Error(verifyData?.message || "Payment verification failed.");
+            }
+            setDuePaySuccess(`Payment completed for ${due.itemTitle}.`);
+            await refetchDues();
+          } catch (err: any) {
+            setDuePayError(err?.message || "Payment verification failed.");
+          } finally {
+            setPayingOrderId(null);
+          }
+        },
+      });
+      rzp.open();
+    } catch (err: any) {
+      setDuePayError(err?.message || "Unable to initiate payment.");
+      setPayingOrderId(null);
+    }
+  };
 
   const enrolledPathways = useMemo(() => {
     const seen = new Set<string>();
@@ -183,6 +297,91 @@ export default function ProfilePage() {
             Account Settings
           </h1>
         </div>
+
+        {/* Fees Due Section */}
+        {(dues.length > 0 || duePaySuccess) && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 dark:bg-amber-500/10 p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div>
+                  <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                    Fees Due
+                  </h2>
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
+                    Complete your pending fee payment below.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {duePayError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-xs text-red-600 dark:text-red-400 font-medium">
+                {duePayError}
+              </div>
+            )}
+            {duePaySuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-300 font-medium flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{duePaySuccess}</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {dues.map((due) => {
+                const isPaying = payingOrderId === due.orderId;
+                const amountInr = Math.round((Number(due.totalPaise) || 0) / 100);
+                return (
+                  <div
+                    key={due.orderId}
+                    className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1">
+                      <p className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                        {due.itemTitle}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+                        <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                          ₹{amountInr.toLocaleString("en-IN")}
+                        </span>
+                        {due.dueDate && (
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5" />
+                            Due by{" "}
+                            {new Date(due.dueDate).toLocaleDateString("en-IN", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={isPaying}
+                      onClick={() => handlePayDue(due)}
+                      className="shrink-0 font-bold text-xs"
+                    >
+                      {isPaying ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <CreditCard className="w-3.5 h-3.5 mr-1.5" />
+                          Pay Now
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Profile Card / Identity */}
         <div className="space-y-4 pt-1">
