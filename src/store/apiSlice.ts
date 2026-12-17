@@ -1487,6 +1487,26 @@ export const apiSlice = createApi({
     getAdminCertificateQr: builder.query({
       query: (id: string) => `/api/admin/certificates/${id}/qr`,
     }),
+    getMyDues: builder.query<
+      {
+        success: boolean;
+        dues: Array<{
+          orderId: string;
+          orderNumber: string;
+          totalPaise: number;
+          currency: string;
+          dueDate: string | null;
+          createdAt: string;
+          itemType: string;
+          itemId: string;
+          itemTitle: string;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/orders/dues",
+      providesTags: ["User"],
+    }),
   }),
 });
 
@@ -1634,4 +1654,5 @@ export const {
   useUpdateAdminCertificateMutation,
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
+  useGetMyDuesQuery,
 } = apiSlice;
