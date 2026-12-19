@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useGetLessonVideoAccessMutation } from "../../store/apiSlice";
-import { Loader2, AlertCircle, Settings2, Check } from "lucide-react";
+import { Loader2, AlertCircle, Settings2, Check, Gauge } from "lucide-react";
 
 interface HlsVideoPlayerProps {
   lessonId: string;
@@ -15,6 +15,27 @@ interface QualityOption {
 }
 
 const QUALITY_STORAGE_KEY = "unisole_hls_quality";
+const SPEED_STORAGE_KEY = "unisole_video_speed";
+const SPEED_OPTIONS: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+function readSavedSpeed(): number {
+  try {
+    const raw = localStorage.getItem(SPEED_STORAGE_KEY);
+    if (!raw) return 1;
+    const parsed = Number(raw);
+    return SPEED_OPTIONS.includes(parsed) ? parsed : 1;
+  } catch {
+    return 1;
+  }
+}
+
+function writeSavedSpeed(val: number) {
+  try {
+    localStorage.setItem(SPEED_STORAGE_KEY, String(val));
+  } catch {
+    // Ignore storage quota / private mode errors
+  }
+}
 
 function readSavedQuality(): "auto" | number {
   try {
@@ -50,6 +71,7 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
     onWatched?.();
   };
   const menuRef = useRef<HTMLDivElement | null>(null);
+  const speedMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [getVideoAccess, { isLoading }] = useGetLessonVideoAccessMutation();
   const getVideoAccessRef = useRef(getVideoAccess);
@@ -64,17 +86,33 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
   const [playingHeight, setPlayingHeight] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Close quality menu on outside click
+  const [playbackSpeed, setPlaybackSpeed] = useState<number>(readSavedSpeed);
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const playbackSpeedRef = useRef<number>(playbackSpeed);
+  playbackSpeedRef.current = playbackSpeed;
+
+  // Close menus on outside click
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !speedMenuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (menuOpen && menuRef.current && !menuRef.current.contains(target)) {
         setMenuOpen(false);
+      }
+      if (speedMenuOpen && speedMenuRef.current && !speedMenuRef.current.contains(target)) {
+        setSpeedMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
-  }, [menuOpen]);
+  }, [menuOpen, speedMenuOpen]);
+
+  // Keep <video>.playbackRate in sync with selected speed
+  useEffect(() => {
+    if (videoRef.current && videoRef.current.playbackRate !== playbackSpeed) {
+      videoRef.current.playbackRate = playbackSpeed;
+    }
+  }, [playbackSpeed, lessonId, reloadKey]);
 
   useEffect(() => {
     let hlsInstance: any = null;
@@ -345,6 +383,15 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
     setMenuOpen(false);
   };
 
+  const handleSelectSpeed = (speed: number) => {
+    setPlaybackSpeed(speed);
+    writeSavedSpeed(speed);
+    if (videoRef.current) {
+      videoRef.current.playbackRate = speed;
+    }
+    setSpeedMenuOpen(false);
+  };
+
   if (errorMsg) {
     const mailtoSubject = encodeURIComponent(`Video playback issue (lesson ${lessonId})`);
     const mailtoBody = encodeURIComponent(`Lesson ID: ${lessonId}\nError: ${errorDetails || errorMsg}`);
@@ -390,53 +437,97 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
         </div>
       )}
 
-      {qualityOptions.length > 1 && (
-        <div ref={menuRef} className="absolute top-3 right-3 z-20">
+      <div className="absolute top-3 right-3 z-20 flex items-center gap-2">
+        <div ref={speedMenuRef} className="relative">
           <button
             type="button"
-            data-testid="hls-quality-button"
+            data-testid="video-speed-button"
             aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-expanded={speedMenuOpen}
+            onClick={() => {
+              setSpeedMenuOpen((prev) => !prev);
+              setMenuOpen(false);
+            }}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 text-white border border-white/20 text-xs font-semibold backdrop-blur-xs shadow-md transition-colors cursor-pointer min-h-[36px]"
           >
-            <Settings2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>{buttonLabel}</span>
+            <Gauge className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>{playbackSpeed}x</span>
           </button>
 
-          {menuOpen && (
+          {speedMenuOpen && (
             <div
               role="menu"
-              data-testid="hls-quality-menu"
-              className="absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-30"
+              data-testid="video-speed-menu"
+              className="absolute right-0 mt-1.5 w-28 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-30"
             >
-              <button
-                type="button"
-                role="menuitemradio"
-                aria-checked={selectedQuality === "auto"}
-                onClick={() => handleSelectQuality("auto", -1)}
-                className="w-full px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer min-h-[36px]"
-              >
-                <span>Auto</span>
-                {selectedQuality === "auto" && <Check className="w-3.5 h-3.5 text-sky-400" />}
-              </button>
-              {qualityOptions.map((opt) => (
+              {SPEED_OPTIONS.map((spd) => (
                 <button
-                  key={opt.height}
+                  key={spd}
                   type="button"
                   role="menuitemradio"
-                  aria-checked={selectedQuality === opt.height}
-                  onClick={() => handleSelectQuality(opt.height, opt.index)}
+                  aria-checked={playbackSpeed === spd}
+                  onClick={() => handleSelectSpeed(spd)}
                   className="w-full px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer min-h-[36px]"
                 >
-                  <span>{opt.label}</span>
-                  {selectedQuality === opt.height && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                  <span>{spd === 1 ? "1x (Normal)" : `${spd}x`}</span>
+                  {playbackSpeed === spd && <Check className="w-3.5 h-3.5 text-sky-400" />}
                 </button>
               ))}
             </div>
           )}
         </div>
-      )}
+
+        {qualityOptions.length > 1 && (
+          <div ref={menuRef} className="relative">
+            <button
+              type="button"
+              data-testid="hls-quality-button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setMenuOpen((prev) => !prev);
+                setSpeedMenuOpen(false);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 text-white border border-white/20 text-xs font-semibold backdrop-blur-xs shadow-md transition-colors cursor-pointer min-h-[36px]"
+            >
+              <Settings2 className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span>{buttonLabel}</span>
+            </button>
+
+            {menuOpen && (
+              <div
+                role="menu"
+                data-testid="hls-quality-menu"
+                className="absolute right-0 mt-1.5 w-36 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-30"
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selectedQuality === "auto"}
+                  onClick={() => handleSelectQuality("auto", -1)}
+                  className="w-full px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer min-h-[36px]"
+                >
+                  <span>Auto</span>
+                  {selectedQuality === "auto" && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                </button>
+                {qualityOptions.map((opt) => (
+                  <button
+                    key={opt.height}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={selectedQuality === opt.height}
+                    onClick={() => handleSelectQuality(opt.height, opt.index)}
+                    className="w-full px-3 py-2 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer min-h-[36px]"
+                  >
+                    <span>{opt.label}</span>
+                    {selectedQuality === opt.height && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       <video
         ref={videoRef}
@@ -444,6 +535,18 @@ export default function HlsVideoPlayer({ lessonId, title, onWatched }: HlsVideoP
         controls
         playsInline
         controlsList="nodownload"
+        onLoadedMetadata={(e) => {
+          if (e.currentTarget.playbackRate !== playbackSpeedRef.current) {
+            e.currentTarget.playbackRate = playbackSpeedRef.current;
+          }
+        }}
+        onRateChange={(e) => {
+          const rate = e.currentTarget.playbackRate;
+          if (SPEED_OPTIONS.includes(rate) && rate !== playbackSpeedRef.current) {
+            setPlaybackSpeed(rate);
+            writeSavedSpeed(rate);
+          }
+        }}
         onEnded={fireWatchedOnce}
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
