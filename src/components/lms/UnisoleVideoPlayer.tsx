@@ -20,31 +20,29 @@ interface UnisoleVideoPlayerProps {
   onWatched?: () => void;
 }
 
-declare global {
-  interface Window {
-    YT?: {
-      Player: new (
-        el: HTMLElement | string,
-        opts: {
-          videoId: string;
-          host?: string;
-          playerVars?: Record<string, string | number>;
-          events?: {
-            onReady?: (e: { target: YTPlayerInstance }) => void;
-            onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
-            onError?: (e: { data: number }) => void;
-          };
-        }
-      ) => YTPlayerInstance;
-      PlayerState?: {
-        ENDED: number;
-        PLAYING: number;
-        PAUSED: number;
-        BUFFERING: number;
-      };
+interface YTWindow {
+  YT?: {
+    Player: new (
+      el: HTMLElement | string,
+      opts: {
+        videoId: string;
+        host?: string;
+        playerVars?: Record<string, string | number>;
+        events?: {
+          onReady?: (e: { target: YTPlayerInstance }) => void;
+          onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
+          onError?: (e: { data: number }) => void;
+        };
+      }
+    ) => YTPlayerInstance;
+    PlayerState?: {
+      ENDED: number;
+      PLAYING: number;
+      PAUSED: number;
+      BUFFERING: number;
     };
-    onYouTubeIframeAPIReady?: () => void;
-  }
+  };
+  onYouTubeIframeAPIReady?: () => void;
 }
 
 interface YTPlayerInstance {
@@ -98,12 +96,13 @@ function formatTime(sec: number): string {
 let ytApiPromise: Promise<void> | null = null;
 function loadYouTubeApi(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
-  if (window.YT?.Player) return Promise.resolve();
+  const win = window as unknown as YTWindow;
+  if (win.YT?.Player) return Promise.resolve();
   if (ytApiPromise) return ytApiPromise;
 
   ytApiPromise = new Promise<void>((resolve) => {
-    const prevReady = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
+    const prevReady = win.onYouTubeIframeAPIReady;
+    win.onYouTubeIframeAPIReady = () => {
       prevReady?.();
       resolve();
     };
@@ -227,12 +226,13 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
     setDuration(0);
 
     loadYouTubeApi().then(() => {
-      if (cancelled || !ytMountRef.current || !window.YT?.Player) return;
+      const win = window as unknown as YTWindow;
+      if (cancelled || !ytMountRef.current || !win.YT?.Player) return;
       ytMountRef.current.innerHTML = "";
       const mountEl = document.createElement("div");
       ytMountRef.current.appendChild(mountEl);
 
-      const player = new window.YT.Player(mountEl, {
+      const player = new win.YT.Player(mountEl, {
         videoId: youtubeId,
         host: "https://www.youtube-nocookie.com",
         playerVars: {
