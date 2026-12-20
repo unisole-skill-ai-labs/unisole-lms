@@ -62,6 +62,7 @@ interface YTPlayerInstance {
   setPlaybackRate: (rate: number) => void;
   getPlaybackRate: () => number;
   getAvailablePlaybackRates: () => number[];
+  setSize?: (width: number, height: number) => void;
   getIframe?: () => HTMLIFrameElement;
   destroy: () => void;
 }
@@ -152,6 +153,7 @@ export default function UnisoleVideoPlayer({
   const [availableRates, setAvailableRates] = useState<number[]>([...SPEED_OPTIONS]);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const speedRef = useRef(speed);
@@ -203,11 +205,39 @@ export default function UnisoleVideoPlayer({
 
   useEffect(() => {
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
+      const doc = document as Document & { webkitFullscreenElement?: Element | null };
+      const nativeActive = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
+      setIsFullscreen(nativeActive);
+      if (!nativeActive) {
+        try {
+          (screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.();
+        } catch {
+          // ignore
+        }
+      }
     };
     document.addEventListener("fullscreenchange", onFsChange);
-    return () => document.removeEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+    };
   }, []);
+
+  // Lock body scroll and allow Escape to exit pseudo-fullscreen (iOS Safari fallback)
+  useEffect(() => {
+    if (!isPseudoFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsPseudoFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isPseudoFullscreen]);
 
   const applySpeedToPlayer = useCallback((rate: number) => {
     if (ytPlayerRef.current) {
@@ -247,23 +277,40 @@ export default function UnisoleVideoPlayer({
     loadYouTubeApi().then(() => {
       const win = window as unknown as YTWindow;
       if (cancelled || !ytMountRef.current || !win.YT?.Player) return;
-      ytMountRef.current.innerHTML = "";
+      const mountHost = ytMountRef.current;
+      mountHost.innerHTML = "";
       const mountEl = document.createElement("div");
-      ytMountRef.current.appendChild(mountEl);
+      mountHost.appendChild(mountEl);
 
-      const forceIframeSize = (instance: YTPlayerInstance) => {
-        const iframe = instance.getIframe?.() || ytMountRef.current?.querySelector("iframe");
+      const syncIframeSize = (instance?: YTPlayerInstance | null) => {
+        const p = instance ?? ytPlayerRef.current;
+        const rect = mountHost.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          try {
+            p?.setSize?.(Math.ceil(rect.width), Math.ceil(rect.height));
+          } catch {
+            // ignore before ready
+          }
+        }
+        const iframe = p?.getIframe?.() || mountHost.querySelector("iframe");
         if (iframe) {
-          // Proportional vertical overscan crops YouTube's top title bar and
-          // bottom watermark/logo on both desktop and mobile without collapsing
-          // the iframe on small viewports.
+          iframe.style.display = "block";
           iframe.style.position = "absolute";
-          iframe.style.top = "-12%";
-          iframe.style.left = "-2%";
-          iframe.style.width = "104%";
-          iframe.style.height = "124%";
+          iframe.style.top = "0";
+          iframe.style.left = "0";
+          iframe.style.width = "100%";
+          iframe.style.height = "100%";
+          iframe.style.minWidth = "100%";
+          iframe.style.minHeight = "100%";
+          iframe.style.maxWidth = "none";
+          iframe.style.maxHeight = "none";
           iframe.style.border = "0";
-          iframe.setAttribute("allow", "autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
+          iframe.removeAttribute("width");
+          iframe.removeAttribute("height");
+          iframe.setAttribute(
+            "allow",
+            "autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+          );
         }
       };
 
@@ -287,7 +334,7 @@ export default function UnisoleVideoPlayer({
           onReady: (e) => {
             if (cancelled) return;
             ytPlayerRef.current = e.target;
-            forceIframeSize(e.target);
+            syncIframeSize(e.target);
             setReady(true);
             setIsBuffering(false);
             const dur = e.target.getDuration?.() || 0;
@@ -328,7 +375,27 @@ export default function UnisoleVideoPlayer({
       });
 
       ytPlayerRef.current = player;
-      forceIframeSize(player);
+      syncIframeSize(player);
+
+      let resizeObserver: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== "undefined") {
+        resizeObserver = new ResizeObserver(() => {
+          if (!cancelled) syncIframeSize(ytPlayerRef.current);
+        });
+        resizeObserver.observe(mountHost);
+      }
+      const onWinResize = () => {
+        if (!cancelled) syncIframeSize(ytPlayerRef.current);
+      };
+      window.addEventListener("resize", onWinResize);
+      window.addEventListener("orientationchange", onWinResize);
+      // Store cleanup hook on mountHost dataset via closure
+      const cleanupResize = () => {
+        resizeObserver?.disconnect();
+        window.removeEventListener("resize", onWinResize);
+        window.removeEventListener("orientationchange", onWinResize);
+      };
+      (mountHost as HTMLDivElement & { __unisoleCleanupResize?: () => void }).__unisoleCleanupResize = cleanupResize;
 
       pollTimer = window.setInterval(() => {
         if (cancelled || !ytPlayerRef.current) return;
@@ -362,6 +429,11 @@ export default function UnisoleVideoPlayer({
     return () => {
       cancelled = true;
       if (pollTimer !== null) window.clearInterval(pollTimer);
+      if (ytMountRef.current) {
+        const el = ytMountRef.current as HTMLDivElement & { __unisoleCleanupResize?: () => void };
+        el.__unisoleCleanupResize?.();
+        delete el.__unisoleCleanupResize;
+      }
       if (ytPlayerRef.current) {
         try {
           ytPlayerRef.current.destroy();
@@ -494,17 +566,64 @@ export default function UnisoleVideoPlayer({
     setSpeedMenuOpen(false);
   };
 
+  const effectiveFullscreen = isFullscreen || isPseudoFullscreen;
+
   const toggleFullscreen = async () => {
     bumpControls();
-    try {
-      if (!document.fullscreenElement && containerRef.current) {
-        await containerRef.current.requestFullscreen();
-      } else if (document.fullscreenElement) {
-        await document.exitFullscreen();
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const el = containerRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
+
+    if (effectiveFullscreen) {
+      if (doc.fullscreenElement) {
+        try {
+          await doc.exitFullscreen();
+        } catch {
+          // ignore
+        }
+      } else if (doc.webkitFullscreenElement && doc.webkitExitFullscreen) {
+        try {
+          await doc.webkitExitFullscreen();
+        } catch {
+          // ignore
+        }
       }
-    } catch {
-      // ignore fullscreen errors
+      setIsPseudoFullscreen(false);
+      try {
+        (screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.();
+      } catch {
+        // ignore
+      }
+      return;
     }
+
+    if (el?.requestFullscreen) {
+      try {
+        await el.requestFullscreen();
+        try {
+          await (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })?.lock?.("landscape");
+        } catch {
+          // orientation lock not supported on all browsers/devices
+        }
+        return;
+      } catch {
+        // fall through to pseudo-fullscreen
+      }
+    } else if (el?.webkitRequestFullscreen) {
+      try {
+        await el.webkitRequestFullscreen();
+        return;
+      } catch {
+        // fall through to pseudo-fullscreen
+      }
+    }
+
+    // Fallback for iOS Safari & WebViews where div.requestFullscreen() is unsupported
+    setIsPseudoFullscreen(true);
   };
 
   // Fallback for non-YouTube, non-MP4 embeds (e.g. Vimeo)
@@ -531,15 +650,22 @@ export default function UnisoleVideoPlayer({
     <div
       ref={containerRef}
       onMouseMove={bumpControls}
+      onTouchStart={bumpControls}
       onContextMenu={(e) => e.preventDefault()}
-      className="w-full h-full relative bg-black overflow-hidden select-none group"
+      className={`bg-black overflow-hidden select-none group flex items-center justify-center ${
+        isPseudoFullscreen
+          ? "fixed inset-0 z-[9999] w-screen h-[100dvh]"
+          : "w-full h-full relative"
+      }`}
       data-testid="unisole-video-player"
     >
       {/* Video layer (pointer-events-none prevents clicking YouTube logo/title/Watch on YouTube) */}
       {youtubeId ? (
         <div
           ref={ytMountRef}
-          className="absolute inset-0 w-full h-full overflow-hidden pointer-events-none [&>iframe]:absolute [&>iframe]:-top-[12%] [&>iframe]:-left-[2%] [&>iframe]:w-[104%] [&>iframe]:h-[124%] [&>iframe]:border-0"
+          className={`relative overflow-hidden pointer-events-none [&>iframe]:!block [&>iframe]:!absolute [&>iframe]:!inset-0 [&>iframe]:!w-full [&>iframe]:!h-full [&>iframe]:!min-w-full [&>iframe]:!min-h-full [&>iframe]:!border-0 ${
+            effectiveFullscreen ? "w-full max-h-full aspect-video" : "w-full h-full"
+          }`}
         />
       ) : (
         <video
@@ -615,11 +741,11 @@ export default function UnisoleVideoPlayer({
         </div>
       )}
 
-      {/* Big center Play overlay when paused (hides YouTube's paused state) */}
+      {/* Big center Play overlay when paused (dims YouTube's paused state cleanly) */}
       {!isPlaying && !isBuffering && (
         <div
           className={`absolute inset-0 z-20 flex items-center justify-center pointer-events-none transition-opacity ${
-            ready ? "bg-black/45" : "bg-black/75"
+            ready ? "bg-black/65 backdrop-blur-[2px]" : "bg-black/80"
           }`}
         >
           <div className="w-16 h-16 rounded-full bg-sky-500/95 text-slate-950 flex items-center justify-center shadow-2xl">
@@ -751,10 +877,10 @@ export default function UnisoleVideoPlayer({
             <button
               type="button"
               onClick={toggleFullscreen}
-              aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
+              aria-label={effectiveFullscreen ? "Exit fullscreen" : "Fullscreen"}
               className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
             >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              {effectiveFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
           </div>
         </div>
