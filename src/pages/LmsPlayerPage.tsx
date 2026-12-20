@@ -1958,7 +1958,7 @@ export default function LmsPlayerPage() {
   };
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#F8FAFC] dark:bg-[#070A11] text-slate-900 dark:text-slate-100 flex flex-col justify-between">
+    <div className="min-h-[calc(100dvh-4rem)] bg-[#F8FAFC] dark:bg-[#070A11] text-slate-900 dark:text-slate-100 flex flex-col justify-between overscroll-y-none">
       <div>
         {/* SCHEDULED LOCKED ACTIVITY VIEW */}
         {selectedLesson?.isLocked ? (
@@ -2334,7 +2334,7 @@ export default function LmsPlayerPage() {
               <div className="max-w-6xl mx-auto sm:px-6 sm:pt-4 pb-4">
                 <div
                   data-testid="lecture-video-container"
-                  className="relative bg-black border border-slate-800 dark:border-sky-500/20 w-full aspect-video sm:rounded-2xl overflow-hidden shadow-2xl"
+                  className="relative bg-black border border-slate-800 dark:border-sky-500/20 w-full aspect-video sm:rounded-2xl overflow-hidden shadow-2xl scroll-mt-16"
                 >
                   <Suspense
                     fallback={
