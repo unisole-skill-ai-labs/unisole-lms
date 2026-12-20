@@ -2451,11 +2451,17 @@ export function getCurriculum(courseId?: string): CourseCurriculum {
   return AI_AGENT_ENGINEERING_CURRICULUM;
 }
 
+export function extractYouTubeId(url?: string): string | null {
+  if (!url || !url.trim()) return null;
+  const match = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
+  return match && match[1] ? match[1] : null;
+}
+
 export function getEmbedVideoUrl(url?: string): string {
   if (!url || !url.trim()) return "";
-  const match = url.match(/(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:embed\/|v\/|shorts\/|live\/|watch\?v=|watch\?.+&v=))([\w-]{11})/);
-  if (match && match[1]) {
-    return `https://www.youtube-nocookie.com/embed/${match[1]}?autoplay=0&rel=0&modestbranding=1&iv_load_policy=3`;
+  const ytId = extractYouTubeId(url);
+  if (ytId) {
+    return `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&controls=0&rel=0&modestbranding=1&iv_load_policy=3&disablekb=1&fs=0&playsinline=1`;
   }
   return url;
 }
