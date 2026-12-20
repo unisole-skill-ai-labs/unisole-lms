@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "rea
 
 const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
 const AskUnisoleAiPanel = lazy(() => import("../components/lms/AskUnisoleAiPanel"));
+const UnisoleVideoPlayer = lazy(() => import("../components/lms/UnisoleVideoPlayer"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -2363,16 +2364,22 @@ export default function LmsPlayerPage() {
                     </div>
                   </div>
 
-                  {/* Embedded YouTube/Vimeo Video Player */}
+                  {/* Custom Unisole Video Player (wraps YouTube IFrame API with click-shield, autoplay, and custom controls) */}
                   <div className="flex-1 min-h-0 w-full relative overflow-hidden">
-                    <iframe
-                      src={getEmbedVideoUrl(selectedLesson?.videoUrl)}
-                      title={selectedLesson?.title || "Curriculum Video"}
-                      className="w-full h-full border-0 absolute inset-0"
-                      loading="lazy"
-                      allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      allowFullScreen
-                    />
+                    <Suspense
+                      fallback={
+                        <div className="w-full h-full flex items-center justify-center bg-black text-slate-400 text-xs">
+                          Loading video player...
+                        </div>
+                      }
+                    >
+                      <UnisoleVideoPlayer
+                        key={selectedLesson?.id || selectedLesson?.videoUrl}
+                        url={selectedLesson?.videoUrl || ""}
+                        title={selectedLesson?.title || "Curriculum Video"}
+                        onWatched={() => markLessonComplete(selectedLesson.id)}
+                      />
+                    </Suspense>
                   </div>
                 </div>
               </div>
