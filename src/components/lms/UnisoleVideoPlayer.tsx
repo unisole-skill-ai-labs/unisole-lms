@@ -18,6 +18,7 @@ interface UnisoleVideoPlayerProps {
   url: string;
   title?: string;
   onWatched?: () => void;
+  headerOverlay?: React.ReactNode;
 }
 
 interface YTWindow {
@@ -25,6 +26,8 @@ interface YTWindow {
     Player: new (
       el: HTMLElement | string,
       opts: {
+        width?: string | number;
+        height?: string | number;
         videoId: string;
         host?: string;
         playerVars?: Record<string, string | number>;
@@ -59,6 +62,7 @@ interface YTPlayerInstance {
   setPlaybackRate: (rate: number) => void;
   getPlaybackRate: () => number;
   getAvailablePlaybackRates: () => number[];
+  getIframe?: () => HTMLIFrameElement;
   destroy: () => void;
 }
 
@@ -117,7 +121,12 @@ function loadYouTubeApi(): Promise<void> {
   return ytApiPromise;
 }
 
-export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVideoPlayerProps) {
+export default function UnisoleVideoPlayer({
+  url,
+  title,
+  onWatched,
+  headerOverlay,
+}: UnisoleVideoPlayerProps) {
   const youtubeId = extractYouTubeId(url);
   const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(url.trim());
 
@@ -232,7 +241,22 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
       const mountEl = document.createElement("div");
       ytMountRef.current.appendChild(mountEl);
 
+      const forceIframeSize = (instance: YTPlayerInstance) => {
+        const iframe = instance.getIframe?.() || ytMountRef.current?.querySelector("iframe");
+        if (iframe) {
+          iframe.style.position = "absolute";
+          iframe.style.top = "0";
+          iframe.style.left = "0";
+          iframe.style.width = "100%";
+          iframe.style.height = "100%";
+          iframe.style.border = "0";
+          iframe.setAttribute("allow", "autoplay; accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
+        }
+      };
+
       const player = new win.YT.Player(mountEl, {
+        width: "100%",
+        height: "100%",
         videoId: youtubeId,
         host: "https://www.youtube-nocookie.com",
         playerVars: {
@@ -250,6 +274,7 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
           onReady: (e) => {
             if (cancelled) return;
             ytPlayerRef.current = e.target;
+            forceIframeSize(e.target);
             setReady(true);
             setIsBuffering(false);
             const dur = e.target.getDuration?.() || 0;
@@ -290,6 +315,7 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
       });
 
       ytPlayerRef.current = player;
+      forceIframeSize(player);
 
       pollTimer = window.setInterval(() => {
         if (cancelled || !ytPlayerRef.current) return;
@@ -439,7 +465,7 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
       {youtubeId ? (
         <div
           ref={ytMountRef}
-          className="absolute inset-x-0 -top-[62px] -bottom-[62px] pointer-events-none [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0"
+          className="absolute inset-0 w-full h-full pointer-events-none [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:w-full [&>iframe]:h-full [&>iframe]:border-0"
         />
       ) : (
         <video
@@ -472,6 +498,19 @@ export default function UnisoleVideoPlayer({ url, title, onWatched }: UnisoleVid
           }}
           className="w-full h-full object-contain pointer-events-none"
         />
+      )}
+
+      {/* Auto-hiding Top Header Overlay (← Title | Completed | UNISOLE) */}
+      {headerOverlay && (
+        <div
+          className={`absolute inset-x-0 top-0 z-30 transition-opacity duration-200 bg-gradient-to-b from-black/90 via-black/55 to-transparent pb-5 ${
+            controlsVisible || !isPlaying || speedMenuOpen
+              ? "opacity-100"
+              : "opacity-0 pointer-events-none"
+          }`}
+        >
+          {headerOverlay}
+        </div>
       )}
 
       {/* Full-surface transparent click-shield so students interact ONLY with Unisole controls */}
