@@ -2334,53 +2334,50 @@ export default function LmsPlayerPage() {
               <div className="max-w-6xl mx-auto sm:px-6 sm:pt-4 pb-4">
                 <div
                   data-testid="lecture-video-container"
-                  className="relative bg-slate-950 dark:bg-[#0B1120] border border-slate-800 dark:border-sky-500/20 w-full aspect-video sm:rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+                  className="relative bg-black border border-slate-800 dark:border-sky-500/20 w-full aspect-video sm:rounded-2xl overflow-hidden shadow-2xl"
                 >
-                  {/* Top Video Header Overlay */}
-                  <div className="p-3 sm:p-4 flex items-center justify-between text-white bg-black/60 backdrop-blur-xs z-10 shrink-0">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <button
-                        onClick={handleBackToModule}
-                        aria-label={moduleBackLabel}
-                        className="p-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/20 transition-colors cursor-pointer min-h-[44px] min-w-[44px] flex items-center justify-center"
-                      >
-                        <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-                      </button>
-                      <span className="text-xs sm:text-sm font-bold text-white truncate">
-                        {cleanLessonTitle(selectedLesson?.title || "")}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => markLessonComplete(selectedLesson.id)}
-                        className="text-xs font-bold px-3 py-2 min-h-[44px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        <span>{completedLessonIds.includes(selectedLesson.id) ? "Completed" : "Mark Complete"}</span>
-                      </button>
-                      <div className="text-[10px] font-black tracking-wider bg-sky-500/20 text-sky-400 border border-sky-500/40 px-2 py-1 rounded">
-                        UNISOLE
+                  <Suspense
+                    fallback={
+                      <div className="w-full h-full flex items-center justify-center bg-black text-slate-400 text-xs">
+                        Loading video player...
                       </div>
-                    </div>
-                  </div>
-
-                  {/* Custom Unisole Video Player (wraps YouTube IFrame API with click-shield, autoplay, and custom controls) */}
-                  <div className="flex-1 min-h-0 w-full relative overflow-hidden">
-                    <Suspense
-                      fallback={
-                        <div className="w-full h-full flex items-center justify-center bg-black text-slate-400 text-xs">
-                          Loading video player...
+                    }
+                  >
+                    <UnisoleVideoPlayer
+                      key={selectedLesson?.id || selectedLesson?.videoUrl}
+                      url={selectedLesson?.videoUrl || ""}
+                      title={selectedLesson?.title || "Curriculum Video"}
+                      onWatched={() => markLessonComplete(selectedLesson.id)}
+                      headerOverlay={
+                        <div className="p-2.5 sm:p-4 flex items-center justify-between gap-2 text-white">
+                          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+                            <button
+                              onClick={handleBackToModule}
+                              aria-label={moduleBackLabel}
+                              className="p-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/20 transition-colors cursor-pointer min-h-[36px] min-w-[36px] sm:min-h-[40px] sm:min-w-[40px] flex items-center justify-center shrink-0"
+                            >
+                              <ArrowLeft className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2]" />
+                            </button>
+                            <span className="text-xs sm:text-sm font-bold text-white truncate">
+                              {cleanLessonTitle(selectedLesson?.title || "")}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                            <button
+                              onClick={() => markLessonComplete(selectedLesson.id)}
+                              className="text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1.5 sm:py-2 min-h-[34px] sm:min-h-[38px] rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer flex items-center gap-1 shadow-sm"
+                            >
+                              <Check className="w-3.5 h-3.5 stroke-[3]" />
+                              <span>{completedLessonIds.includes(selectedLesson.id) ? "Completed" : "Mark Complete"}</span>
+                            </button>
+                            <div className="hidden sm:block text-[10px] font-black tracking-wider bg-sky-500/20 text-sky-400 border border-sky-500/40 px-2 py-1 rounded">
+                              UNISOLE
+                            </div>
+                          </div>
                         </div>
                       }
-                    >
-                      <UnisoleVideoPlayer
-                        key={selectedLesson?.id || selectedLesson?.videoUrl}
-                        url={selectedLesson?.videoUrl || ""}
-                        title={selectedLesson?.title || "Curriculum Video"}
-                        onWatched={() => markLessonComplete(selectedLesson.id)}
-                      />
-                    </Suspense>
-                  </div>
+                    />
+                  </Suspense>
                 </div>
               </div>
             </div>
