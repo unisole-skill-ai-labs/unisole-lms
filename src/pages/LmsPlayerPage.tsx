@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 
-const HlsVideoPlayer = lazy(() => import("../components/lms/HlsVideoPlayer"));
 const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
 const AskUnisoleAiPanel = lazy(() => import("../components/lms/AskUnisoleAiPanel"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -253,10 +252,7 @@ export default function LmsPlayerPage() {
             const isExplicitPractice = !isFolder && !isLive && (curMode === "PRACTICE" || parsedContent?.category === "PRACTICE");
 
             const realVideoUrl = (l.videoUrl?.trim() || parsedContent?.videoUrl?.trim() || "");
-            const hasUploadedAzureVideo =
-              ["AZURE_HLS", "AZURE_MP4"].includes(l.videoProvider) && l.videoStatus === "READY";
-            const hasRealVideo =
-              hasUploadedAzureVideo || !!(realVideoUrl && !realVideoUrl.includes("dQw4w9WgXcQ"));
+            const hasRealVideo = !!(realVideoUrl && !realVideoUrl.includes("dQw4w9WgXcQ"));
 
             const isCoding =
               !isFolder &&
@@ -619,16 +615,11 @@ export default function LmsPlayerPage() {
   const [quizError, setQuizError] = useState<string | null>(null);
 
   // Lesson Type Resolution Flags
-  const isHlsVideo =
-    ["AZURE_HLS", "AZURE_MP4"].includes((selectedLesson as any)?.videoProvider) &&
-    (selectedLesson as any)?.videoStatus === "READY";
-  const hasRealVideo =
-    isHlsVideo ||
-    !!(
-      selectedLesson?.videoUrl?.trim() &&
-      !selectedLesson.videoUrl.includes("dQw4w9WgXcQ") &&
-      getEmbedVideoUrl(selectedLesson.videoUrl)
-    );
+  const hasRealVideo = !!(
+    selectedLesson?.videoUrl?.trim() &&
+    !selectedLesson.videoUrl.includes("dQw4w9WgXcQ") &&
+    getEmbedVideoUrl(selectedLesson.videoUrl)
+  );
   const isFolder = selectedLesson?.type === "folder" || (selectedLesson as any)?.category === "FOLDER";
   const isLive = !isFolder && (selectedLesson?.type === "live" || (selectedLesson as any)?.category === "LIVE");
   const isVideo = !isFolder && !isLive && hasRealVideo && (selectedLesson?.type === "video" || (selectedLesson as any)?.category === "LECTURE");
@@ -2372,32 +2363,16 @@ export default function LmsPlayerPage() {
                     </div>
                   </div>
 
-                  {/* Video Player: HLS (Azure) or Embedded YouTube/Vimeo */}
+                  {/* Embedded YouTube/Vimeo Video Player */}
                   <div className="flex-1 min-h-0 w-full relative overflow-hidden">
-                    {isHlsVideo ? (
-                      <Suspense
-                        fallback={
-                          <div className="w-full h-full flex items-center justify-center bg-black text-slate-400 text-xs">
-                            Loading video player...
-                          </div>
-                        }
-                      >
-                        <HlsVideoPlayer
-                          lessonId={selectedLesson.id}
-                          title={selectedLesson?.title || "Curriculum Video"}
-                          onWatched={() => markLessonComplete(selectedLesson.id)}
-                        />
-                      </Suspense>
-                    ) : (
-                      <iframe
-                        src={getEmbedVideoUrl(selectedLesson?.videoUrl)}
-                        title={selectedLesson?.title || "Curriculum Video"}
-                        className="w-full h-full border-0 absolute inset-0"
-                        loading="lazy"
-                        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                      />
-                    )}
+                    <iframe
+                      src={getEmbedVideoUrl(selectedLesson?.videoUrl)}
+                      title={selectedLesson?.title || "Curriculum Video"}
+                      className="w-full h-full border-0 absolute inset-0"
+                      loading="lazy"
+                      allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      allowFullScreen
+                    />
                   </div>
                 </div>
               </div>
