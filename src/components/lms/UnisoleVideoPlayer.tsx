@@ -192,7 +192,7 @@ export default function UnisoleVideoPlayer({
     }
     hideTimerRef.current = window.setTimeout(() => {
       setControlsVisible(false);
-    }, 3000);
+    }, 5000);
   }, []);
 
   useEffect(() => {
@@ -796,7 +796,7 @@ export default function UnisoleVideoPlayer({
       {/* Auto-hiding Top Header Overlay (← Title | Completed | UNISOLE) */}
       {headerOverlay && (
         <div
-          className={`absolute inset-x-0 top-0 z-30 transition-opacity duration-200 bg-gradient-to-b from-black/90 via-black/55 to-transparent pb-5 ${
+          className={`absolute inset-x-0 top-0 z-30 transition-opacity duration-500 bg-gradient-to-b from-black/90 via-black/55 to-transparent pb-5 ${
             controlsVisible || !isPlaying || speedMenuOpen
               ? "opacity-100"
               : "opacity-0 pointer-events-none"
@@ -837,7 +837,7 @@ export default function UnisoleVideoPlayer({
 
       {/* Custom Bottom Unisole Player Control Bar */}
       <div
-        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 sm:px-4 pt-8 pb-2.5 transition-opacity duration-200 ${
+        className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 sm:px-4 pt-8 pb-2.5 transition-opacity duration-500 ${
           controlsVisible || !isPlaying || speedMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
