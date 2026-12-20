@@ -30,7 +30,6 @@ interface CourseCardProps {
 function CourseCard({ item, submissionsData }: CourseCardProps) {
   const pathway = item.pathway || item;
   const pathwayId = pathway?.id || "";
-  const isMandatoryPrerequisite = pathwayId === "pwy_int_mandatory_python";
 
   const { data: pathwayContent } = useGetPathwayContentQuery(
     { pathwayId, summary: true },
@@ -93,16 +92,11 @@ function CourseCard({ item, submissionsData }: CourseCardProps) {
               className="shrink-0 group-hover:rotate-[-2deg] transition-transform"
             />
             <div>
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <Badge variant={courseFlow.isCourseCompleted ? "emerald" : "brand"} size="sm" className="gap-1 font-semibold">
                   <CheckCircle2 className="w-3 h-3" />
                   {courseFlow.isCourseCompleted ? "Completed" : "Active"}
                 </Badge>
-                {isMandatoryPrerequisite && (
-                  <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded-full border border-indigo-200/70 dark:border-indigo-800/60">
-                    Prerequisite
-                  </span>
-                )}
                 {expiryDateStr && (
                   <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200/50 dark:border-amber-900/40">
                     {expiryDateStr}
@@ -201,13 +195,6 @@ export default function EnrolledCoursesPage() {
           : item.pathway,
       });
     }
-    list.sort((a, b) => {
-      const aId = a.pathway?.id || a.id || "";
-      const bId = b.pathway?.id || b.id || "";
-      if (aId === "pwy_int_mandatory_python" && bId !== "pwy_int_mandatory_python") return -1;
-      if (bId === "pwy_int_mandatory_python" && aId !== "pwy_int_mandatory_python") return 1;
-      return 0;
-    });
     return list;
   }, [myPathways]);
 
