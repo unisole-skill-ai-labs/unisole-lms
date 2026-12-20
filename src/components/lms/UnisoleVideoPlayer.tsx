@@ -141,6 +141,7 @@ export default function UnisoleVideoPlayer({
   const currentTimeRef = useRef(0);
   const pendingSeekRef = useRef<{ target: number; until: number } | null>(null);
   const seekDebounceRef = useRef<number | null>(null);
+  const ytMaskTimerRef = useRef<number | null>(null);
 
   const [ready, setReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -154,6 +155,10 @@ export default function UnisoleVideoPlayer({
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPseudoFullscreen, setIsPseudoFullscreen] = useState(false);
+  const [isPortraitViewport, setIsPortraitViewport] = useState(
+    () => typeof window !== "undefined" && window.innerHeight > window.innerWidth
+  );
+  const [showYtMask, setShowYtMask] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const speedRef = useRef(speed);
@@ -169,6 +174,11 @@ export default function UnisoleVideoPlayer({
     hasFiredWatchedRef.current = false;
     currentTimeRef.current = 0;
     pendingSeekRef.current = null;
+    setShowYtMask(true);
+    if (ytMaskTimerRef.current !== null) {
+      window.clearTimeout(ytMaskTimerRef.current);
+      ytMaskTimerRef.current = null;
+    }
     if (seekDebounceRef.current !== null) {
       window.clearTimeout(seekDebounceRef.current);
       seekDebounceRef.current = null;
@@ -189,7 +199,19 @@ export default function UnisoleVideoPlayer({
     return () => {
       if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
       if (seekDebounceRef.current !== null) window.clearTimeout(seekDebounceRef.current);
+      if (ytMaskTimerRef.current !== null) window.clearTimeout(ytMaskTimerRef.current);
     };
+  }, []);
+
+  const triggerYtMask = useCallback(() => {
+    setShowYtMask(true);
+    if (ytMaskTimerRef.current !== null) {
+      window.clearTimeout(ytMaskTimerRef.current);
+    }
+    ytMaskTimerRef.current = window.setTimeout(() => {
+      setShowYtMask(false);
+      ytMaskTimerRef.current = null;
+    }, 5000);
   }, []);
 
   useEffect(() => {
@@ -204,11 +226,24 @@ export default function UnisoleVideoPlayer({
   }, [speedMenuOpen]);
 
   useEffect(() => {
+    let lockTimer: number | null = null;
     const onFsChange = () => {
       const doc = document as Document & { webkitFullscreenElement?: Element | null };
       const nativeActive = Boolean(doc.fullscreenElement || doc.webkitFullscreenElement);
       setIsFullscreen(nativeActive);
-      if (!nativeActive) {
+      if (nativeActive) {
+        // Some Android builds reject orientation.lock() if called on the same tick
+        // as requestFullscreen(); retry briefly after fullscreen settles.
+        lockTimer = window.setTimeout(() => {
+          try {
+            (screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> })
+              ?.lock?.("landscape")
+              ?.catch(() => {});
+          } catch {
+            // ignore
+          }
+        }, 120);
+      } else {
         try {
           (screen.orientation as ScreenOrientation & { unlock?: () => void })?.unlock?.();
         } catch {
@@ -216,11 +251,19 @@ export default function UnisoleVideoPlayer({
         }
       }
     };
+    const onViewportChange = () => {
+      setIsPortraitViewport(window.innerHeight > window.innerWidth);
+    };
     document.addEventListener("fullscreenchange", onFsChange);
     document.addEventListener("webkitfullscreenchange", onFsChange);
+    window.addEventListener("resize", onViewportChange);
+    window.addEventListener("orientationchange", onViewportChange);
     return () => {
+      if (lockTimer !== null) window.clearTimeout(lockTimer);
       document.removeEventListener("fullscreenchange", onFsChange);
       document.removeEventListener("webkitfullscreenchange", onFsChange);
+      window.removeEventListener("resize", onViewportChange);
+      window.removeEventListener("orientationchange", onViewportChange);
     };
   }, []);
 
@@ -354,16 +397,19 @@ export default function UnisoleVideoPlayer({
             if (e.data === 1) {
               setIsPlaying(true);
               setIsBuffering(false);
+              triggerYtMask();
               bumpControls();
             } else if (e.data === 2) {
               setIsPlaying(false);
               setIsBuffering(false);
+              setShowYtMask(true);
               setControlsVisible(true);
             } else if (e.data === 3) {
               setIsBuffering(true);
             } else if (e.data === 0) {
               setIsPlaying(false);
               setIsBuffering(false);
+              setShowYtMask(true);
               setControlsVisible(true);
               fireWatchedOnce();
             }
@@ -443,7 +489,7 @@ export default function UnisoleVideoPlayer({
         ytPlayerRef.current = null;
       }
     };
-  }, [youtubeId, applySpeedToPlayer, bumpControls, fireWatchedOnce]);
+  }, [youtubeId, applySpeedToPlayer, bumpControls, fireWatchedOnce, triggerYtMask]);
 
   const togglePlay = () => {
     bumpControls();
@@ -646,15 +692,32 @@ export default function UnisoleVideoPlayer({
     : [...SPEED_OPTIONS];
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
 
+  const rotatePseudoLandscape = isPseudoFullscreen && isPortraitViewport;
+
   return (
     <div
       ref={containerRef}
       onMouseMove={bumpControls}
       onTouchStart={bumpControls}
       onContextMenu={(e) => e.preventDefault()}
+      style={
+        rotatePseudoLandscape
+          ? {
+              position: "fixed",
+              top: "50%",
+              left: "50%",
+              width: "100dvh",
+              height: "100vw",
+              transform: "translate(-50%, -50%) rotate(90deg)",
+              zIndex: 9999,
+            }
+          : undefined
+      }
       className={`bg-black overflow-hidden select-none group flex items-center justify-center ${
-        isPseudoFullscreen
+        isPseudoFullscreen && !rotatePseudoLandscape
           ? "fixed inset-0 z-[9999] w-screen h-[100dvh]"
+          : rotatePseudoLandscape
+          ? ""
           : "w-full h-full relative"
       }`}
       data-testid="unisole-video-player"
@@ -710,6 +773,24 @@ export default function UnisoleVideoPlayer({
           }}
           className="w-full h-full object-contain pointer-events-none"
         />
+      )}
+
+      {/* 5-second top/bottom black mask to hide YouTube's title & logo overlay while it fades */}
+      {youtubeId && (
+        <>
+          <div
+            aria-hidden="true"
+            className={`absolute inset-x-0 top-0 h-[15%] bg-black z-20 pointer-events-none transition-opacity duration-500 ${
+              showYtMask || !isPlaying ? "opacity-100" : "opacity-0"
+            }`}
+          />
+          <div
+            aria-hidden="true"
+            className={`absolute inset-x-0 bottom-0 h-[15%] bg-black z-20 pointer-events-none transition-opacity duration-500 ${
+              showYtMask || !isPlaying ? "opacity-100" : "opacity-0"
+            }`}
+          />
+        </>
       )}
 
       {/* Auto-hiding Top Header Overlay (← Title | Completed | UNISOLE) */}
