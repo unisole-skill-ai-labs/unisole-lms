@@ -11,6 +11,7 @@ import {
   Loader2,
   Gauge,
   Check,
+  Settings,
 } from "lucide-react";
 import { extractYouTubeId, getEmbedVideoUrl } from "../../constants/curriculumData";
 
@@ -34,6 +35,7 @@ interface YTWindow {
         events?: {
           onReady?: (e: { target: YTPlayerInstance }) => void;
           onStateChange?: (e: { data: number; target: YTPlayerInstance }) => void;
+          onPlaybackQualityChange?: (e: { data: string; target: YTPlayerInstance }) => void;
           onError?: (e: { data: number }) => void;
         };
       }
@@ -62,12 +64,58 @@ interface YTPlayerInstance {
   setPlaybackRate: (rate: number) => void;
   getPlaybackRate: () => number;
   getAvailablePlaybackRates: () => number[];
+  getAvailableQualityLevels?: () => string[];
+  getPlaybackQuality?: () => string;
+  setPlaybackQuality?: (quality: string) => void;
   getIframe?: () => HTMLIFrameElement;
   destroy: () => void;
 }
 
 const SPEED_STORAGE_KEY = "unisole_video_speed";
+const QUALITY_STORAGE_KEY = "unisole_video_quality";
 const SPEED_OPTIONS: readonly number[] = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+
+const QUALITY_LABELS: Record<string, string> = {
+  auto: "Auto",
+  highres: "4K+",
+  hd2160: "2160p (4K)",
+  hd1440: "1440p (2K)",
+  hd1080: "1080p HD",
+  hd720: "720p HD",
+  large: "480p",
+  medium: "360p",
+  small: "240p",
+  tiny: "144p",
+};
+
+const QUALITY_SHORT_LABELS: Record<string, string> = {
+  auto: "Auto",
+  highres: "4K+",
+  hd2160: "2160p",
+  hd1440: "1440p",
+  hd1080: "1080p",
+  hd720: "720p",
+  large: "480p",
+  medium: "360p",
+  small: "240p",
+  tiny: "144p",
+};
+
+function readSavedQuality(): string {
+  try {
+    return localStorage.getItem(QUALITY_STORAGE_KEY) || "auto";
+  } catch {
+    return "auto";
+  }
+}
+
+function writeSavedQuality(q: string) {
+  try {
+    localStorage.setItem(QUALITY_STORAGE_KEY, q);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function readSavedSpeed(): number {
   try {
@@ -135,6 +183,7 @@ export default function UnisoleVideoPlayer({
   const ytPlayerRef = useRef<YTPlayerInstance | null>(null);
   const htmlVideoRef = useRef<HTMLVideoElement | null>(null);
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
+  const qualityMenuRef = useRef<HTMLDivElement | null>(null);
   const hasFiredWatchedRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
 
@@ -148,11 +197,17 @@ export default function UnisoleVideoPlayer({
   const [speed, setSpeed] = useState<number>(readSavedSpeed);
   const [availableRates, setAvailableRates] = useState<number[]>([...SPEED_OPTIONS]);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const [quality, setQuality] = useState<string>(readSavedQuality);
+  const [activeQuality, setActiveQuality] = useState<string>("auto");
+  const [availableQualities, setAvailableQualities] = useState<string[]>([]);
+  const [qualityMenuOpen, setQualityMenuOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const speedRef = useRef(speed);
   speedRef.current = speed;
+  const qualityRef = useRef(quality);
+  qualityRef.current = quality;
 
   const fireWatchedOnce = useCallback(() => {
     if (hasFiredWatchedRef.current) return;
@@ -181,15 +236,18 @@ export default function UnisoleVideoPlayer({
   }, []);
 
   useEffect(() => {
-    if (!speedMenuOpen) return;
+    if (!speedMenuOpen && !qualityMenuOpen) return;
     const onDocClick = (e: MouseEvent) => {
-      if (speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
+      if (speedMenuOpen && speedMenuRef.current && !speedMenuRef.current.contains(e.target as Node)) {
         setSpeedMenuOpen(false);
+      }
+      if (qualityMenuOpen && qualityMenuRef.current && !qualityMenuRef.current.contains(e.target as Node)) {
+        setQualityMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onDocClick);
     return () => document.removeEventListener("mousedown", onDocClick);
-  }, [speedMenuOpen]);
+  }, [speedMenuOpen, qualityMenuOpen]);
 
   useEffect(() => {
     const onFsChange = () => {
@@ -222,6 +280,45 @@ export default function UnisoleVideoPlayer({
     return rate;
   }, []);
 
+  const syncQualitiesFromPlayer = useCallback((instance?: YTPlayerInstance | null) => {
+    const p = instance ?? ytPlayerRef.current;
+    if (!p) return;
+    try {
+      const levels = p.getAvailableQualityLevels?.() || [];
+      if (levels.length > 0) {
+        const filtered = levels.filter((lvl) => lvl && lvl !== "auto");
+        setAvailableQualities((prev) => {
+          if (prev.length === filtered.length && prev.every((v, i) => v === filtered[i])) {
+            return prev;
+          }
+          return filtered;
+        });
+      }
+      const current = p.getPlaybackQuality?.();
+      if (current && current !== "unknown") {
+        setActiveQuality(current);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const applyQualityToPlayer = useCallback((nextQuality: string) => {
+    const p = ytPlayerRef.current;
+    if (!p) return;
+    try {
+      p.setPlaybackQuality?.(nextQuality === "auto" ? "default" : nextQuality);
+      const current = p.getPlaybackQuality?.();
+      if (nextQuality !== "auto") {
+        setActiveQuality(nextQuality);
+      } else if (current && current !== "unknown") {
+        setActiveQuality(current);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
   // Initialize YouTube IFrame API player
   useEffect(() => {
     if (!youtubeId) return;
@@ -233,6 +330,8 @@ export default function UnisoleVideoPlayer({
     setIsBuffering(true);
     setCurrentTime(0);
     setDuration(0);
+    setAvailableQualities([]);
+    setActiveQuality("auto");
 
     loadYouTubeApi().then(() => {
       const win = window as unknown as YTWindow;
@@ -282,6 +381,10 @@ export default function UnisoleVideoPlayer({
             setIsMuted(Boolean(e.target.isMuted?.()));
             setVolume(e.target.getVolume?.() ?? 100);
             applySpeedToPlayer(speedRef.current);
+            syncQualitiesFromPlayer(e.target);
+            if (qualityRef.current && qualityRef.current !== "auto") {
+              applyQualityToPlayer(qualityRef.current);
+            }
             try {
               e.target.playVideo();
             } catch {
@@ -294,6 +397,7 @@ export default function UnisoleVideoPlayer({
             if (e.data === 1) {
               setIsPlaying(true);
               setIsBuffering(false);
+              syncQualitiesFromPlayer(e.target);
               bumpControls();
             } else if (e.data === 2) {
               setIsPlaying(false);
@@ -307,6 +411,13 @@ export default function UnisoleVideoPlayer({
               setControlsVisible(true);
               fireWatchedOnce();
             }
+          },
+          onPlaybackQualityChange: (e) => {
+            if (cancelled) return;
+            if (e.data && e.data !== "unknown") {
+              setActiveQuality(e.data);
+            }
+            syncQualitiesFromPlayer(e.target);
           },
           onError: () => {
             if (!cancelled) setIsBuffering(false);
@@ -327,6 +438,7 @@ export default function UnisoleVideoPlayer({
             setDuration(d);
             if (t / d >= 0.8) fireWatchedOnce();
           }
+          syncQualitiesFromPlayer(ytPlayerRef.current);
         } catch {
           // ignore before ready
         }
@@ -345,7 +457,7 @@ export default function UnisoleVideoPlayer({
         ytPlayerRef.current = null;
       }
     };
-  }, [youtubeId, applySpeedToPlayer, bumpControls, fireWatchedOnce]);
+  }, [youtubeId, applySpeedToPlayer, applyQualityToPlayer, syncQualitiesFromPlayer, bumpControls, fireWatchedOnce]);
 
   const togglePlay = () => {
     bumpControls();
@@ -420,6 +532,13 @@ export default function UnisoleVideoPlayer({
     setSpeedMenuOpen(false);
   };
 
+  const handleSelectQuality = (nextQuality: string) => {
+    setQuality(nextQuality);
+    writeSavedQuality(nextQuality);
+    applyQualityToPlayer(nextQuality);
+    setQualityMenuOpen(false);
+  };
+
   const toggleFullscreen = async () => {
     bumpControls();
     try {
@@ -448,10 +567,16 @@ export default function UnisoleVideoPlayer({
     );
   }
 
-  const displayedSpeeds = youtubeId
-    ? availableRates.filter((r) => r >= 0.75)
-    : [...SPEED_OPTIONS];
+  const maxNativeRate = youtubeId && availableRates.length > 0 ? Math.max(...availableRates) : 3;
+  const displayedSpeeds = [...SPEED_OPTIONS];
   const progressPct = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const anyMenuOpen = speedMenuOpen || qualityMenuOpen;
+  const displayedQualityLabel =
+    quality === "auto"
+      ? activeQuality && activeQuality !== "auto" && QUALITY_SHORT_LABELS[activeQuality]
+        ? `Auto (${QUALITY_SHORT_LABELS[activeQuality]})`
+        : "Auto"
+      : QUALITY_SHORT_LABELS[quality] || quality;
 
   return (
     <div
@@ -504,7 +629,7 @@ export default function UnisoleVideoPlayer({
       {headerOverlay && (
         <div
           className={`absolute inset-x-0 top-0 z-30 transition-opacity duration-200 bg-gradient-to-b from-black/90 via-black/55 to-transparent pb-5 ${
-            controlsVisible || !isPlaying || speedMenuOpen
+            controlsVisible || !isPlaying || anyMenuOpen
               ? "opacity-100"
               : "opacity-0 pointer-events-none"
           }`}
@@ -545,7 +670,7 @@ export default function UnisoleVideoPlayer({
       {/* Custom Bottom Unisole Player Control Bar */}
       <div
         className={`absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/75 to-transparent px-3 sm:px-4 pt-8 pb-2.5 transition-opacity duration-200 ${
-          controlsVisible || !isPlaying || speedMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+          controlsVisible || !isPlaying || anyMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
       >
         {/* Seek bar */}
@@ -626,6 +751,66 @@ export default function UnisoleVideoPlayer({
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* Quality Selector (YouTube videos only) */}
+            {youtubeId && (
+              <div ref={qualityMenuRef} className="relative">
+                <button
+                  type="button"
+                  data-testid="video-quality-button"
+                  aria-haspopup="menu"
+                  aria-expanded={qualityMenuOpen}
+                  onClick={() => {
+                    syncQualitiesFromPlayer(ytPlayerRef.current);
+                    setSpeedMenuOpen(false);
+                    setQualityMenuOpen((prev) => !prev);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
+                >
+                  <Settings className="w-3.5 h-3.5 text-sky-400" />
+                  <span className="hidden sm:inline">{displayedQualityLabel}</span>
+                </button>
+                {qualityMenuOpen && (
+                  <div
+                    role="menu"
+                    data-testid="video-quality-menu"
+                    className="absolute right-0 bottom-full mb-2 w-36 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-40"
+                  >
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                      Quality
+                    </div>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={quality === "auto"}
+                      onClick={() => handleSelectQuality("auto")}
+                      className="w-full px-3 py-1.5 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer"
+                    >
+                      <span>Auto</span>
+                      {quality === "auto" && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                    </button>
+                    {availableQualities.map((lvl) => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={quality === lvl}
+                        onClick={() => handleSelectQuality(lvl)}
+                        className="w-full px-3 py-1.5 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer"
+                      >
+                        <span>{QUALITY_LABELS[lvl] || lvl}</span>
+                        {quality === lvl && <Check className="w-3.5 h-3.5 text-sky-400" />}
+                      </button>
+                    ))}
+                    {availableQualities.length === 0 && (
+                      <div className="px-3 py-1.5 text-[11px] text-white/50">
+                        Managed by YouTube
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Speed Selector */}
             <div ref={speedMenuRef} className="relative">
               <button
@@ -633,7 +818,10 @@ export default function UnisoleVideoPlayer({
                 data-testid="video-speed-button"
                 aria-haspopup="menu"
                 aria-expanded={speedMenuOpen}
-                onClick={() => setSpeedMenuOpen((prev) => !prev)}
+                onClick={() => {
+                  setQualityMenuOpen(false);
+                  setSpeedMenuOpen((prev) => !prev);
+                }}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold cursor-pointer"
               >
                 <Gauge className="w-3.5 h-3.5 text-sky-400" />
@@ -643,21 +831,43 @@ export default function UnisoleVideoPlayer({
                 <div
                   role="menu"
                   data-testid="video-speed-menu"
-                  className="absolute right-0 bottom-full mb-2 w-28 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-40"
+                  className="absolute right-0 bottom-full mb-2 w-36 rounded-xl bg-slate-900/95 border border-white/15 shadow-xl py-1 backdrop-blur-md z-40"
                 >
-                  {displayedSpeeds.map((rate) => (
-                    <button
-                      key={rate}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={speed === rate}
-                      onClick={() => handleSelectSpeed(rate)}
-                      className="w-full px-3 py-1.5 text-left text-xs font-semibold text-white hover:bg-white/10 flex items-center justify-between cursor-pointer"
-                    >
-                      <span>{rate === 1 ? "1x (Normal)" : `${rate}x`}</span>
-                      {speed === rate && <Check className="w-3.5 h-3.5 text-sky-400" />}
-                    </button>
-                  ))}
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-white/50">
+                    Speed
+                  </div>
+                  {displayedSpeeds.map((rate) => {
+                    const unsupported = Boolean(youtubeId && rate > maxNativeRate);
+                    return (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={speed === rate}
+                        disabled={unsupported}
+                        title={
+                          unsupported
+                            ? `YouTube limits playback speed to ${maxNativeRate}x`
+                            : undefined
+                        }
+                        onClick={() => handleSelectSpeed(rate)}
+                        className={`w-full px-3 py-1.5 text-left text-xs font-semibold flex items-center justify-between ${
+                          unsupported
+                            ? "text-white/35 cursor-not-allowed"
+                            : "text-white hover:bg-white/10 cursor-pointer"
+                        }`}
+                      >
+                        <span>{rate === 1 ? "1x (Normal)" : `${rate}x`}</span>
+                        {speed === rate ? (
+                          <Check className="w-3.5 h-3.5 text-sky-400" />
+                        ) : unsupported ? (
+                          <span className="text-[10px] font-normal text-white/35">
+                            {maxNativeRate}x max
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
