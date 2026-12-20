@@ -53,15 +53,23 @@ const authSlice = createSlice({
         state.token = effectiveToken;
         localStorage.setItem(TOKEN_KEY, effectiveToken);
       }
-      if (refreshToken) {
+      const decodedUser = effectiveToken ? decodeJwt(effectiveToken) : null;
+      const isImpersonation = Boolean(decodedUser?.isImpersonation || decodedUser?.act || user?.isImpersonation || user?.act);
+
+      if (isImpersonation) {
+        // Impersonation sessions are strictly short-lived and never keep a refresh token
+        state.refreshToken = null;
+        localStorage.removeItem(REFRESH_TOKEN_KEY);
+      } else if (refreshToken) {
         state.refreshToken = refreshToken;
         localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
       }
 
-      const decodedUser = effectiveToken ? decodeJwt(effectiveToken) : null;
       const resolvedUser = user || decodedUser;
       if (resolvedUser) {
-        state.user = { ...(state.user || {}), ...resolvedUser };
+        state.user = isImpersonation
+          ? { ...resolvedUser, isImpersonation: true, act: decodedUser?.act || resolvedUser?.act || null }
+          : { ...(state.user || {}), ...resolvedUser };
         localStorage.setItem(USER_KEY, JSON.stringify(state.user));
       }
       state.isAuthenticated = true;
