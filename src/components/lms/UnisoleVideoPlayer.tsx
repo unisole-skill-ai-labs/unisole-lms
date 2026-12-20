@@ -137,6 +137,9 @@ export default function UnisoleVideoPlayer({
   const speedMenuRef = useRef<HTMLDivElement | null>(null);
   const hasFiredWatchedRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
+  const currentTimeRef = useRef(0);
+  const pendingSeekRef = useRef<{ target: number; until: number } | null>(null);
+  const seekDebounceRef = useRef<number | null>(null);
 
   const [ready, setReady] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -162,6 +165,12 @@ export default function UnisoleVideoPlayer({
 
   useEffect(() => {
     hasFiredWatchedRef.current = false;
+    currentTimeRef.current = 0;
+    pendingSeekRef.current = null;
+    if (seekDebounceRef.current !== null) {
+      window.clearTimeout(seekDebounceRef.current);
+      seekDebounceRef.current = null;
+    }
   }, [url]);
 
   const bumpControls = useCallback(() => {
@@ -177,6 +186,7 @@ export default function UnisoleVideoPlayer({
   useEffect(() => {
     return () => {
       if (hideTimerRef.current !== null) window.clearTimeout(hideTimerRef.current);
+      if (seekDebounceRef.current !== null) window.clearTimeout(seekDebounceRef.current);
     };
   }, []);
 
@@ -325,10 +335,23 @@ export default function UnisoleVideoPlayer({
         try {
           const t = ytPlayerRef.current.getCurrentTime?.() || 0;
           const d = ytPlayerRef.current.getDuration?.() || 0;
-          setCurrentTime(t);
+          const pending = pendingSeekRef.current;
+          if (pending) {
+            const settled = Math.abs(t - pending.target) <= 1.5;
+            const expired = Date.now() >= pending.until;
+            if (settled || expired) {
+              pendingSeekRef.current = null;
+              currentTimeRef.current = t;
+              setCurrentTime(t);
+            }
+          } else {
+            currentTimeRef.current = t;
+            setCurrentTime(t);
+          }
           if (d > 0) {
             setDuration(d);
-            if (t / d >= 0.8) fireWatchedOnce();
+            const watchedTime = pendingSeekRef.current ? pendingSeekRef.current.target : t;
+            if (watchedTime / d >= 0.8) fireWatchedOnce();
           }
         } catch {
           // ignore before ready
@@ -369,15 +392,63 @@ export default function UnisoleVideoPlayer({
     }
   };
 
+  const getEffectiveDuration = () => {
+    if (duration > 0) return duration;
+    if (youtubeId && ytPlayerRef.current) {
+      try {
+        return ytPlayerRef.current.getDuration?.() || 0;
+      } catch {
+        return 0;
+      }
+    }
+    return htmlVideoRef.current?.duration || 0;
+  };
+
+  const commitSeek = (target: number) => {
+    if (youtubeId && ytPlayerRef.current) {
+      try {
+        ytPlayerRef.current.seekTo(target, true);
+      } catch {
+        // ignore before ready
+      }
+    } else if (htmlVideoRef.current) {
+      htmlVideoRef.current.currentTime = target;
+    }
+  };
+
   const seekTo = (nextSec: number) => {
     bumpControls();
-    const clamped = Math.max(0, Math.min(duration || 0, nextSec));
-    setCurrentTime(clamped);
-    if (youtubeId && ytPlayerRef.current) {
-      ytPlayerRef.current.seekTo(clamped, true);
-    } else if (htmlVideoRef.current) {
-      htmlVideoRef.current.currentTime = clamped;
+    if (seekDebounceRef.current !== null) {
+      window.clearTimeout(seekDebounceRef.current);
+      seekDebounceRef.current = null;
     }
+    const maxDur = getEffectiveDuration();
+    const clamped = Math.max(0, maxDur > 0 ? Math.min(maxDur, nextSec) : nextSec);
+    currentTimeRef.current = clamped;
+    pendingSeekRef.current = { target: clamped, until: Date.now() + 1200 };
+    setCurrentTime(clamped);
+    commitSeek(clamped);
+  };
+
+  const skipBy = (deltaSec: number) => {
+    bumpControls();
+    const base =
+      pendingSeekRef.current && Date.now() < pendingSeekRef.current.until
+        ? pendingSeekRef.current.target
+        : currentTimeRef.current;
+    const maxDur = getEffectiveDuration();
+    const nextTarget = Math.max(0, maxDur > 0 ? Math.min(maxDur, base + deltaSec) : base + deltaSec);
+    currentTimeRef.current = nextTarget;
+    pendingSeekRef.current = { target: nextTarget, until: Date.now() + 1500 };
+    setCurrentTime(nextTarget);
+
+    if (seekDebounceRef.current !== null) {
+      window.clearTimeout(seekDebounceRef.current);
+    }
+    seekDebounceRef.current = window.setTimeout(() => {
+      seekDebounceRef.current = null;
+      commitSeek(nextTarget);
+    }, 120);
   };
 
   const toggleMute = () => {
@@ -494,7 +565,19 @@ export default function UnisoleVideoPlayer({
           }}
           onTimeUpdate={(e) => {
             const el = e.currentTarget;
-            setCurrentTime(el.currentTime);
+            const pending = pendingSeekRef.current;
+            if (pending) {
+              const settled = Math.abs(el.currentTime - pending.target) <= 1.5;
+              const expired = Date.now() >= pending.until;
+              if (settled || expired) {
+                pendingSeekRef.current = null;
+                currentTimeRef.current = el.currentTime;
+                setCurrentTime(el.currentTime);
+              }
+            } else {
+              currentTimeRef.current = el.currentTime;
+              setCurrentTime(el.currentTime);
+            }
             if (el.duration > 0 && el.currentTime / el.duration >= 0.8) {
               fireWatchedOnce();
             }
@@ -585,7 +668,7 @@ export default function UnisoleVideoPlayer({
 
             <button
               type="button"
-              onClick={() => seekTo(currentTime - 10)}
+              onClick={() => skipBy(-10)}
               aria-label="Back 10 seconds"
               title="Back 10s"
               className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
@@ -595,7 +678,7 @@ export default function UnisoleVideoPlayer({
 
             <button
               type="button"
-              onClick={() => seekTo(currentTime + 10)}
+              onClick={() => skipBy(10)}
               aria-label="Forward 10 seconds"
               title="Forward 10s"
               className="p-1.5 rounded-lg hover:bg-white/15 transition-colors cursor-pointer"
