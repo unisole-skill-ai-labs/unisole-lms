@@ -1,6 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useMemo } from "react";
 
-const LessonVideoUploadPanel = lazy(() => import("../../components/admin/LessonVideoUploadPanel"));
 const AssignmentAttachmentPanel = lazy(() => import("../../components/admin/AssignmentAttachmentPanel"));
 const LessonAiToolsPanel = lazy(() => import("../../components/admin/LessonAiToolsPanel"));
 import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
@@ -72,7 +71,6 @@ import {
   useMoveAdminModuleLessonMutation,
   useGetAdminLessonByIdQuery,
   useUpdateAdminLessonMutation,
-  useSwitchLessonVideoToLinkMutation,
   useClearAdminCourseModulesMutation,
   useGetAdminStudentsQuery,
   useGetAdminMentorsQuery,
@@ -235,7 +233,6 @@ export default function EditCoursePage() {
   const [savedVideoProvider, setSavedVideoProvider] = useState<string | null>(null);
   const [externalLinkLabel, setExternalLinkLabel] = useState("");
   const [externalLinkUrl, setExternalLinkUrl] = useState("");
-  const [switchToLinkMutation] = useSwitchLessonVideoToLinkMutation();
 
   // Code Block State
   const [codeLanguage, setCodeLanguage] = useState("typescript");
@@ -640,22 +637,15 @@ export default function EditCoursePage() {
         refetchModules();
         return true;
       } else {
-        if (
-          curriculumMode === "LECTURE" &&
-          videoMode === "LINK" &&
-          formData.videoUrl.trim() !== "" &&
-          savedVideoProvider === "AZURE_HLS"
-        ) {
-          await switchToLinkMutation(activeLessonId).unwrap();
-          setSavedVideoProvider("YOUTUBE");
-        }
-
         await updateLessonMutation({
           id: activeLessonId,
           body: {
             title: trimmedTitle,
             durationMinutes: formData.durationMinutes,
             videoUrl: formData.videoUrl,
+            ...(curriculumMode === "LECTURE" && formData.videoUrl.trim() !== ""
+              ? { videoProvider: "YOUTUBE", videoStatus: "NONE" }
+              : {}),
             unlockAt: fromIstDatetimeLocal(formData.unlockAt),
             lockAt: fromIstDatetimeLocal(formData.lockAt),
             content: payloadContent,
@@ -1495,44 +1485,23 @@ export default function EditCoursePage() {
                   )}
                 </div>
 
-                {/* Video Link / Local Encoder Upload */}
+                {/* Video Link (YouTube, Vimeo, or MP4) */}
                 {curriculumMode === "LECTURE" && (
-                  (import.meta.env.VITE_ENABLE_VIDEO_UPLOAD === "true" ||
-                    (typeof window !== "undefined" &&
-                      (window.location.hostname.includes("stg") ||
-                        window.location.hostname === "localhost" ||
-                        window.location.hostname === "127.0.0.1"))) &&
-                  activeLessonId ? (
-                    <Suspense fallback={<div className="text-xs text-slate-400 pt-2">Loading video controls...</div>}>
-                      <LessonVideoUploadPanel
-                        key={activeLessonId}
-                        lessonId={activeLessonId}
-                        isLessonSaved={!activeLessonId.startsWith("unsaved_")}
-                        videoUrl={videoUrl}
-                        onVideoUrlChange={setVideoUrl}
-                        durationMinutes={durationMinutes}
-                        onDurationChange={setDurationMinutes}
-                        onModeChange={setVideoMode}
-                        onProviderStatusChange={(provider) => setSavedVideoProvider(provider)}
+                  <div className="pt-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                        Video URL (Optional: YouTube, Vimeo, or MP4 link)
+                      </label>
+                      <input
+                        type="url"
+                        value={videoUrl}
+                        onChange={(e) => setVideoUrl(e.target.value)}
+                        placeholder="https://youtu.be/..."
+                        className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070A11] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 font-mono"
                       />
-                    </Suspense>
-                  ) : (
-                    <div className="pt-2">
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-400 mb-1">
-                          Video URL (Optional: YouTube, Vimeo, or MP4 link)
-                        </label>
-                        <input
-                          type="url"
-                          value={videoUrl}
-                          onChange={(e) => setVideoUrl(e.target.value)}
-                          placeholder="https://youtu.be/..."
-                          className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#070A11] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40 font-mono"
-                        />
-                        <p className="text-[10px] text-slate-400 mt-1">Paste a video link</p>
-                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1">Paste a YouTube or video link</p>
                     </div>
-                  )
+                  </div>
                 )}
 
               {/* ──────────────── MODE: FOLDER (LESSON CONTAINER) ──────────────── */}
