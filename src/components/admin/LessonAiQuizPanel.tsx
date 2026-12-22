@@ -206,8 +206,11 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
     }
   };
 
+  const isPublished =
+    activeGen?.status === "PUBLISHED" || Boolean(activeGen?.publishedLessonId);
+
   const handlePublish = async () => {
-    if (!activeGen) return;
+    if (!activeGen || isPublished) return;
     setErrorMsg(null);
     setFeedbackMsg(null);
     const questionIds = draftQuestions
@@ -238,7 +241,10 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
       setFeedbackMsg(
         `Published ${questionIds.length} question(s) as "${res?.publishedLesson?.title || publishTitle}".`
       );
-      refetch();
+      await refetch();
+      if (res?.publishedLesson?.id && onPublishedLesson) {
+        onPublishedLesson(res.publishedLesson.id);
+      }
     } catch (err) {
       setErrorMsg(extractErr(err));
     }
@@ -520,9 +526,9 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
               <button
                 data-testid="ai-save-draft-btn"
                 type="button"
-                disabled={isSavingDraft}
+                disabled={isSavingDraft || isPublished}
                 onClick={handleSaveDraft}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
               >
                 <Save className="w-3.5 h-3.5" />
                 {isSavingDraft ? "Saving..." : "Save Edits"}
@@ -530,13 +536,20 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
               <button
                 data-testid="ai-publish-quiz-btn"
                 type="button"
-                disabled={isPublishing || checkedIds.size === 0}
+                disabled={isPublishing || checkedIds.size === 0 || isPublished}
                 onClick={handlePublish}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
               >
-                {isPublishing
-                  ? "Publishing..."
-                  : `Publish Selected (${checkedIds.size})`}
+                {isPublished ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Published
+                  </>
+                ) : isPublishing ? (
+                  "Publishing..."
+                ) : (
+                  `Publish Selected (${checkedIds.size})`
+                )}
               </button>
             </div>
           </div>
