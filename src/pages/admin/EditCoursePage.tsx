@@ -1523,9 +1523,8 @@ export default function EditCoursePage() {
                         quizLimits={aiStatus?.quizLimits}
                         usage={aiStatus?.usage}
                         modules={displayModules.map((m: any) => ({ id: m.id, title: m.title }))}
-                        onPublishedLesson={(publishedLessonId) => {
+                        onPublishedLesson={() => {
                           refetchModules();
-                          setActiveLessonId(publishedLessonId);
                         }}
                       />
                     </Suspense>
