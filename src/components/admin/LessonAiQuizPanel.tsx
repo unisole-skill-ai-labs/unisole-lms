@@ -58,6 +58,13 @@ export const LessonAiQuizPanel: React.FC<LessonAiQuizPanelProps> = ({
   const [draftQuestions, setDraftQuestions] = useState<QuizQuestionDraft[]>([]);
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [publishTitle, setPublishTitle] = useState(`${lessonTitle} - Practice Quiz`);
+
+  useEffect(() => {
+    setPublishTitle(`${lessonTitle} - Practice Quiz`);
+    setSelectedGenId(null);
+    setFeedbackMsg(null);
+    setErrorMsg(null);
+  }, [lessonId, lessonTitle]);
   const [passingScore, setPassingScore] = useState(70);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);

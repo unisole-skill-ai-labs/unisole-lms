@@ -107,6 +107,7 @@ export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
 
           {activeTab === "QUIZ" && (
             <LessonAiQuizPanel
+              key={lessonId}
               lessonId={lessonId}
               lessonTitle={lessonTitle}
               courseTitle={courseTitle}
@@ -120,6 +121,7 @@ export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
 
           {activeTab === "ASSIGNMENT" && (
             <LessonAiAssignmentPanel
+              key={lessonId}
               lessonId={lessonId}
               lessonTitle={lessonTitle}
               courseTitle={courseTitle}
@@ -131,6 +133,7 @@ export const LessonAiToolsPanel: React.FC<LessonAiToolsPanelProps> = ({
 
           {activeTab === "SHORT_NOTES" && (
             <LessonAiShortNotesPanel
+              key={lessonId}
               lessonId={lessonId}
               lessonTitle={lessonTitle}
               courseTitle={courseTitle}
