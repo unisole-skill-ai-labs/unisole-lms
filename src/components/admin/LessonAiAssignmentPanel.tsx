@@ -618,11 +618,20 @@ export const LessonAiAssignmentPanel: React.FC<Props> = ({
               <button
                 data-testid="ai-assignment-publish-btn"
                 type="button"
-                disabled={isPublishing || rubricSum !== 100}
+                disabled={
+                  isPublishing ||
+                  rubricSum !== 100 ||
+                  activeGen?.status === "PUBLISHED" ||
+                  Boolean(activeGen?.publishedLessonId)
+                }
                 onClick={handlePublish}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer disabled:cursor-not-allowed"
               >
-                Publish Assignment
+                {activeGen?.status === "PUBLISHED" || Boolean(activeGen?.publishedLessonId)
+                  ? "Published"
+                  : isPublishing
+                  ? "Publishing..."
+                  : "Publish Assignment"}
               </button>
               <button
                 data-testid="ai-assignment-delete-btn"
