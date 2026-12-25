@@ -2,7 +2,10 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import { GraduationCap, Loader2, Lock } from "lucide-react";
-import { usePasswordLoginMutation } from "../../store/apiSlice";
+import {
+  useAdminLoginMutation,
+  usePasswordLoginMutation,
+} from "../../store/apiSlice";
 import { setCredentials } from "../../store/authSlice";
 import { extractErrorMessage } from "../../utils/error";
 
@@ -12,16 +15,31 @@ export default function CollegeLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const [passwordLogin, { isLoading }] = usePasswordLoginMutation();
+  const [passwordLogin, { isLoading: isPhoneLoading }] = usePasswordLoginMutation();
+  const [adminLogin, { isLoading: isAdminLoading }] = useAdminLoginMutation();
+  const isLoading = isPhoneLoading || isAdminLoading;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const trimmed = identifier.trim();
+    const digitsOnly = trimmed.replace(/\D/g, "");
+    const looksLikePhone =
+      /^[+\d\s\-()]+$/.test(trimmed) && digitsOnly.length >= 10 && digitsOnly.length <= 13;
+
     try {
-      const res: any = await passwordLogin({
-        phone: identifier.trim(),
-        password,
-      }).unwrap();
+      let res: any;
+      if (looksLikePhone) {
+        try {
+          res = await passwordLogin({ phone: trimmed, password }).unwrap();
+        } catch {
+          // Fallback to admin username/phone login if staff account
+          res = await adminLogin({ username: trimmed, password }).unwrap();
+        }
+      } else {
+        // Admin username login directly
+        res = await adminLogin({ username: trimmed, password }).unwrap();
+      }
       const token = res?.token || res?.accessToken;
       const user = res?.user;
       if (!token) throw new Error("Login failed: missing session token.");
@@ -61,15 +79,15 @@ export default function CollegeLoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Registered Mobile Number
+              Mobile Number or Admin Username
             </span>
             <input
-              type="tel"
+              type="text"
               required
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="10-digit mobile number"
+              placeholder="10-digit mobile or admin username"
               className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
             />
           </label>
