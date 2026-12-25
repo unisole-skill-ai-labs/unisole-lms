@@ -22,6 +22,7 @@ import {
   MessageSquare,
   Layers,
   FileText,
+  GraduationCap,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -120,10 +121,7 @@ export default function AdminLayout() {
       ? [{ name: "Courses", path: "/admin/courses", icon: BookOpen, end: false }]
       : []),
     ...(canViewStudents
-      ? [
-          { name: "Students", path: "/admin/students", icon: Users, end: false },
-          { name: "Batches", path: "/admin/batches", icon: Layers, end: false },
-        ]
+      ? [{ name: "Students", path: "/admin/students", icon: Users, end: false }]
       : []),
     ...(canReviewSubmissions
       ? [
@@ -140,19 +138,22 @@ export default function AdminLayout() {
             icon: MessageSquare,
             end: false,
           },
-          {
-            name: "Logbook",
-            path: "/admin/logbook",
-            icon: BookOpenCheck,
-            end: false,
-          },
-          {
-            name: "Reports & Marks",
-            path: "/admin/reports",
-            icon: FileText,
-            end: false,
-          },
         ]
+      : []),
+  ];
+
+  const nepItems = [
+    ...(canViewStudents
+      ? [{ name: "Batches", path: "/admin/batches", icon: Layers, end: false }]
+      : []),
+    ...(canReviewSubmissions
+      ? [
+          { name: "Logbook", path: "/admin/logbook", icon: BookOpenCheck, end: false },
+          { name: "Reports & Marks", path: "/admin/reports", icon: FileText, end: false },
+        ]
+      : []),
+    ...(isAdmin
+      ? [{ name: "College Portal", path: "/college", icon: GraduationCap, end: false }]
       : []),
   ];
 
@@ -322,6 +323,17 @@ export default function AdminLayout() {
         {/* Primary Navigation */}
         <nav className="px-3 py-3 space-y-1" aria-label="Main navigation">
           {primaryItems.map(renderNavLink)}
+
+          {nepItems.length > 0 && (
+            <>
+              <div className="pt-4 pb-1 px-3">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  NEP Internship
+                </span>
+              </div>
+              {nepItems.map(renderNavLink)}
+            </>
+          )}
 
           <div className="pt-4 pb-1 px-3">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
