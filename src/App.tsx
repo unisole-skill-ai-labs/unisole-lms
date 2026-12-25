@@ -4,6 +4,7 @@ import { useDispatch } from "react-redux";
 import { setCredentials } from "./store/authSlice";
 import Layout from "./components/layout/Layout";
 import ProtectedRoute from "./components/guards/ProtectedRoute";
+import InternshipOnlyRoute from "./components/guards/InternshipOnlyRoute";
 import ChunkErrorBoundary from "./components/common/ChunkErrorBoundary";
 import PageSkeletonFallback from "./components/common/PageSkeletonFallback";
 import { routeLoaders, prefetchCoreRoutesOnIdle } from "./utils/routePrefetch";
@@ -243,7 +244,9 @@ export default function App() {
           path="logbook"
           element={
             <ProtectedRoute>
-              <LogbookPage />
+              <InternshipOnlyRoute featureName="The 120-hour Digital Logbook">
+                <LogbookPage />
+              </InternshipOnlyRoute>
             </ProtectedRoute>
           }
         />
@@ -251,7 +254,9 @@ export default function App() {
           path="report"
           element={
             <ProtectedRoute>
-              <ReportPage />
+              <InternshipOnlyRoute featureName="The HPU NEP Internship Report">
+                <ReportPage />
+              </InternshipOnlyRoute>
             </ProtectedRoute>
           }
         />

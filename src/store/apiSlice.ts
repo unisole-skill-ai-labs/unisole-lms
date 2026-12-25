@@ -1837,6 +1837,16 @@ export const apiSlice = createApi({
       query: () => "/api/admin/certificates/nep-batches",
       providesTags: ["Certificates"],
     }),
+    getInternshipEligibility: builder.query<
+      {
+        isInternshipEligible: boolean;
+        eligiblePathways: Array<{ id: string; title: string; slug: string }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/internship-eligibility",
+      providesTags: ["Enrollment"],
+    }),
     batchGenerateNepCertificates: builder.mutation<
       {
         batchName: string;
@@ -2256,4 +2266,5 @@ export const {
   useGetCollegeReportsQuery,
   useGetCertificateNepBatchesQuery,
   useBatchGenerateNepCertificatesMutation,
+  useGetInternshipEligibilityQuery,
 } = apiSlice;
