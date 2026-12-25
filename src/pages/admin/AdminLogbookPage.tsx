@@ -7,12 +7,16 @@ import {
   ExternalLink,
   FileEdit,
   Loader2,
+  Pencil,
   RefreshCw,
   RotateCcw,
+  Save,
+  X,
 } from "lucide-react";
 import {
   useGetLogbookReviewEntriesQuery,
   useVerifyLogbookEntryMutation,
+  useAdminUpdateLogbookEntryMutation,
   type LogbookEntry,
   type LogbookStatus,
 } from "../../store/apiSlice";
@@ -86,6 +90,81 @@ export default function AdminLogbookPage() {
   } = useGetLogbookReviewEntriesQuery(queryParams);
 
   const [verifyEntry] = useVerifyLogbookEntryMutation();
+  const [adminUpdateEntry] = useAdminUpdateLogbookEntryMutation();
+
+  const [editingEntry, setEditingEntry] = useState<LogbookEntry | null>(null);
+  const [editWeek, setEditWeek] = useState<string>("");
+  const [editDate, setEditDate] = useState<string>("");
+  const [editHours, setEditHours] = useState<string>("");
+  const [editSummary, setEditSummary] = useState<string>("");
+  const [editProofUrl, setEditProofUrl] = useState<string>("");
+  const [editStatus, setEditStatus] = useState<LogbookStatus>("SUBMITTED");
+  const [editNote, setEditNote] = useState<string>("");
+  const [editError, setEditError] = useState<string | null>(null);
+  const [isEditSaving, setIsEditSaving] = useState(false);
+
+  const openEditModal = (entry: LogbookEntry) => {
+    setEditingEntry(entry);
+    setEditWeek(String(entry.weekNumber));
+    setEditDate(entry.entryDate.slice(0, 10));
+    setEditHours(String(entry.hoursCompleted));
+    setEditSummary(entry.summary);
+    setEditProofUrl(entry.proofUrl || "");
+    setEditStatus(entry.status);
+    setEditNote(noteDrafts[entry.id] ?? entry.reviewerNote ?? "");
+    setEditError(null);
+  };
+
+  const closeEditModal = () => {
+    if (isEditSaving) return;
+    setEditingEntry(null);
+    setEditError(null);
+  };
+
+  const handleAdminEditSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEntry) return;
+    setEditError(null);
+
+    const weekNumber = Number(editWeek);
+    if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 52) {
+      setEditError("Week number must be an integer between 1 and 52.");
+      return;
+    }
+    const hoursCompleted = Number(editHours);
+    if (!Number.isFinite(hoursCompleted) || hoursCompleted <= 0 || hoursCompleted > 168) {
+      setEditError("Hours must be greater than 0 and at most 168.");
+      return;
+    }
+    if (editSummary.trim().length < 3) {
+      setEditError("Summary must be at least 3 characters.");
+      return;
+    }
+
+    setIsEditSaving(true);
+    try {
+      await adminUpdateEntry({
+        id: editingEntry.id,
+        weekNumber,
+        entryDate: editDate.trim(),
+        hoursCompleted,
+        summary: editSummary.trim(),
+        proofUrl: editProofUrl.trim() || null,
+        status: editStatus,
+        reviewerNote: editNote.trim() || null,
+      }).unwrap();
+      setNoteDrafts((prev) => {
+        const next = { ...prev };
+        delete next[editingEntry.id];
+        return next;
+      });
+      setEditingEntry(null);
+    } catch (err) {
+      setEditError(extractErrorMessage(err, "Failed to save edited logbook entry."));
+    } finally {
+      setIsEditSaving(false);
+    }
+  };
 
   const entries: LogbookEntry[] = data?.entries || [];
 
@@ -333,6 +412,16 @@ export default function AdminLogbookPage() {
                           <button
                             type="button"
                             disabled={isSaving}
+                            onClick={() => openEditModal(entry)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 disabled:opacity-50 cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={isSaving}
                             onClick={() => handleReviewAction(entry, "NEEDS_REVISION")}
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 disabled:opacity-50 cursor-pointer"
                           >
@@ -367,6 +456,176 @@ export default function AdminLogbookPage() {
           </div>
         )}
       </div>
+
+      {/* Admin Edit Modal */}
+      {editingEntry && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-logbook-title"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h2
+                  id="edit-logbook-title"
+                  className="text-base font-bold text-slate-900 dark:text-white"
+                >
+                  Edit Logbook Entry
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {editingEntry.studentName || editingEntry.userId} ·{" "}
+                  {editingEntry.pathwayTitle || editingEntry.pathwayId}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeEditModal}
+                disabled={isEditSaving}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAdminEditSubmit} className="p-5 space-y-4">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Week #
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={52}
+                    required
+                    value={editWeek}
+                    onChange={(e) => setEditWeek(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Entry Date
+                  </span>
+                  <input
+                    type="date"
+                    required
+                    value={editDate}
+                    onChange={(e) => setEditDate(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Hours
+                  </span>
+                  <input
+                    type="number"
+                    min={0.25}
+                    max={168}
+                    step={0.25}
+                    required
+                    value={editHours}
+                    onChange={(e) => setEditHours(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                  />
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Work &amp; Learning Summary
+                </span>
+                <textarea
+                  rows={4}
+                  required
+                  value={editSummary}
+                  onChange={(e) => setEditSummary(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Proof URL (optional)
+                  </span>
+                  <input
+                    type="url"
+                    value={editProofUrl}
+                    onChange={(e) => setEditProofUrl(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    Status
+                  </span>
+                  <select
+                    value={editStatus}
+                    onChange={(e) => setEditStatus(e.target.value as LogbookStatus)}
+                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="DRAFT">Draft</option>
+                    <option value="SUBMITTED">Submitted</option>
+                    <option value="NEEDS_REVISION">Needs Revision</option>
+                    <option value="VERIFIED">Verified</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  Reviewer Note (optional)
+                </span>
+                <textarea
+                  rows={2}
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  placeholder="Note visible to the student..."
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                />
+              </label>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  disabled={isEditSaving}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isEditSaving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {isEditSaving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>Save Changes</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

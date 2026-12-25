@@ -1523,6 +1523,28 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["Logbook"],
     }),
+    adminUpdateLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        id: string;
+        pathwayId?: string;
+        batchId?: string | null;
+        weekNumber?: number;
+        entryDate?: string;
+        hoursCompleted?: number;
+        summary?: string;
+        proofUrl?: string | null;
+        status?: LogbookStatus;
+        reviewerNote?: string | null;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}/admin`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
   }),
 });
 
@@ -1704,4 +1726,5 @@ export const {
   useDeleteLogbookEntryMutation,
   useGetLogbookReviewEntriesQuery,
   useVerifyLogbookEntryMutation,
+  useAdminUpdateLogbookEntryMutation,
 } = apiSlice;
