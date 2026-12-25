@@ -1433,6 +1433,16 @@ export const apiSlice = createApi({
       query: () => "/api/orders/dues",
       providesTags: ["User"],
     }),
+    getInternshipEligibility: builder.query<
+      {
+        isInternshipEligible: boolean;
+        eligiblePathways: Array<{ id: string; title: string; slug: string }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/internship-eligibility",
+      providesTags: ["Enrollment"],
+    }),
   }),
 });
 
@@ -1571,4 +1581,5 @@ export const {
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
   useGetMyDuesQuery,
+  useGetInternshipEligibilityQuery,
 } = apiSlice;
