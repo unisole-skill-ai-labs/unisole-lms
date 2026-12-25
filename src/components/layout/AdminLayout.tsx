@@ -20,6 +20,7 @@ import {
   X,
   Award,
   MessageSquare,
+  Layers,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -118,7 +119,10 @@ export default function AdminLayout() {
       ? [{ name: "Courses", path: "/admin/courses", icon: BookOpen, end: false }]
       : []),
     ...(canViewStudents
-      ? [{ name: "Students", path: "/admin/students", icon: Users, end: false }]
+      ? [
+          { name: "Students", path: "/admin/students", icon: Users, end: false },
+          { name: "Batches", path: "/admin/batches", icon: Layers, end: false },
+        ]
       : []),
     ...(canReviewSubmissions
       ? [

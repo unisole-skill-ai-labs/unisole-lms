@@ -86,6 +86,7 @@ export const apiSlice = createApi({
     "Attendance",
     "Notifications",
     "Logbook",
+    "Batches",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -1545,6 +1546,126 @@ export const apiSlice = createApi({
       }),
       invalidatesTags: ["Logbook"],
     }),
+
+    // ─── Internship Batches & Roster (40–50 students / batch) ────────────────
+    getMyBatches: builder.query<{ batches: InternshipBatch[] }, void>({
+      query: () => "/api/lms/batches/my-batch",
+      providesTags: ["Batches"],
+    }),
+    getAdminBatches: builder.query<
+      { batches: InternshipBatch[] },
+      { status?: string; pathwayId?: string; collegeId?: string; mentorId?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.mentorId) qs.set("mentorId", params.mentorId);
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/batches${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Batches"],
+    }),
+    createAdminBatch: builder.mutation<
+      { batch: InternshipBatch },
+      {
+        name: string;
+        groupingLevel?: InternshipBatchGrouping;
+        pathwayId?: string | null;
+        collegeId?: string | null;
+        mentorId?: string | null;
+        supervisorId?: string | null;
+        capacity?: number;
+        meetingLink?: string | null;
+        scheduleText?: string | null;
+        status?: InternshipBatchStatus;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/batches",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    updateAdminBatch: builder.mutation<
+      { batch: InternshipBatch },
+      {
+        id: string;
+        name?: string;
+        groupingLevel?: InternshipBatchGrouping;
+        pathwayId?: string | null;
+        collegeId?: string | null;
+        mentorId?: string | null;
+        supervisorId?: string | null;
+        capacity?: number;
+        meetingLink?: string | null;
+        scheduleText?: string | null;
+        status?: InternshipBatchStatus;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    deleteAdminBatch: builder.mutation<{ deleted: boolean; id: string }, string>({
+      query: (id) => ({
+        url: `/api/lms/batches/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    getBatchRoster: builder.query<
+      { batch: InternshipBatch; members: BatchRosterMember[] },
+      string
+    >({
+      query: (id) => `/api/lms/batches/${encodeURIComponent(id)}/roster`,
+      providesTags: ["Batches"],
+    }),
+    assignStudentsToBatch: builder.mutation<
+      { added: number; skipped: number; batch: InternshipBatch },
+      { batchId: string; userIds: string[] }
+    >({
+      query: ({ batchId, userIds }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(batchId)}/roster`,
+        method: "POST",
+        body: { userIds },
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    removeStudentFromBatch: builder.mutation<
+      { removed: boolean; batch: InternshipBatch },
+      { batchId: string; userId: string }
+    >({
+      query: ({ batchId, userId }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(batchId)}/roster/${encodeURIComponent(userId)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    getUnassignedBatchStudents: builder.query<
+      { students: UnassignedStudentCandidate[] },
+      { batchId?: string; search?: string; pathwayId?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.search) qs.set("search", params.search);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/batches/unassigned-students${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Batches"],
+    }),
   }),
 });
 
@@ -1583,6 +1704,58 @@ export interface LogbookSummary {
 export interface LogbookListResponse {
   entries: LogbookEntry[];
   summary: LogbookSummary;
+}
+
+export type InternshipBatchGrouping = "PROJECT" | "DOMAIN";
+export type InternshipBatchStatus = "DRAFT" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+
+export interface InternshipBatch {
+  id: string;
+  name: string;
+  groupingLevel: InternshipBatchGrouping;
+  pathwayId: string | null;
+  collegeId: string | null;
+  mentorId: string | null;
+  supervisorId: string | null;
+  capacity: number;
+  meetingLink: string | null;
+  scheduleText: string | null;
+  status: InternshipBatchStatus;
+  createdAt: string;
+  updatedAt: string;
+  studentCount?: number;
+  pathwayTitle?: string | null;
+  collegeName?: string | null;
+  mentorName?: string | null;
+  supervisorName?: string | null;
+}
+
+export interface BatchRosterMember {
+  id: string;
+  batchId: string;
+  userId: string;
+  assignedBy: string | null;
+  assignedAt: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  studentEmail: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  selectedPathwayTitle: string | null;
+}
+
+export interface UnassignedStudentCandidate {
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeId: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  selectedPathwayId: string | null;
+  selectedPathwayTitle: string | null;
 }
 
 export const {
@@ -1727,4 +1900,13 @@ export const {
   useGetLogbookReviewEntriesQuery,
   useVerifyLogbookEntryMutation,
   useAdminUpdateLogbookEntryMutation,
+  useGetMyBatchesQuery,
+  useGetAdminBatchesQuery,
+  useCreateAdminBatchMutation,
+  useUpdateAdminBatchMutation,
+  useDeleteAdminBatchMutation,
+  useGetBatchRosterQuery,
+  useAssignStudentsToBatchMutation,
+  useRemoveStudentFromBatchMutation,
+  useGetUnassignedBatchStudentsQuery,
 } = apiSlice;

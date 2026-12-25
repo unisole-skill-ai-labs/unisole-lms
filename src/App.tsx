@@ -39,6 +39,7 @@ const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage
 const AdminCertificatesPage = lazy(() => import("./pages/admin/AdminCertificatesPage"));
 const AdminDoubtsPage = lazy(() => import("./pages/admin/AdminDoubtsPage"));
 const AdminLogbookPage = lazy(routeLoaders.adminLogbook);
+const AdminBatchesPage = lazy(() => import("./pages/admin/AdminBatchesPage"));
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -124,6 +125,7 @@ export default function App() {
         <Route path="certificates" element={<AdminCertificatesPage />} />
         <Route path="doubts" element={<AdminDoubtsPage />} />
         <Route path="logbook" element={<AdminLogbookPage />} />
+        <Route path="batches" element={<AdminBatchesPage />} />
       </Route>
 
       {/* Main Student LMS Shell */}
