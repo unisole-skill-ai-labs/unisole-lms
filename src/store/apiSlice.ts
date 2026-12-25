@@ -1511,8 +1511,47 @@ export const apiSlice = createApi({
       },
       providesTags: ["CollegePortal"],
     }),
+    getCollegeFaculty: builder.query<{ faculty: CollegeFacultyUser[] }, void>({
+      query: () => "/api/college/faculty",
+      providesTags: ["CollegePortal"],
+    }),
+    upsertCollegeFaculty: builder.mutation<
+      { faculty: CollegeFacultyUser; created: boolean },
+      {
+        name: string;
+        phone: string;
+        email?: string | null;
+        password: string;
+        collegeRole: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR";
+        collegeId: string;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/college/faculty",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["CollegePortal"],
+    }),
+    removeCollegeFacultyRole: builder.mutation<{ removed: boolean; id: string }, string>({
+      query: (userId) => ({
+        url: `/api/college/faculty/${encodeURIComponent(userId)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["CollegePortal"],
+    }),
   }),
 });
+
+export interface CollegeFacultyUser {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeId: string | null;
+  collegeName?: string | null;
+  collegeRole: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR";
+}
 
 export interface CollegeMeResponse {
   scope: {
@@ -1741,4 +1780,7 @@ export const {
   useGetCollegeLogbooksQuery,
   useVerifyCollegeLogbookEntryMutation,
   useGetCollegeReportsQuery,
+  useGetCollegeFacultyQuery,
+  useUpsertCollegeFacultyMutation,
+  useRemoveCollegeFacultyRoleMutation,
 } = apiSlice;
