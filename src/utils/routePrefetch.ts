@@ -12,6 +12,7 @@ export const routeLoaders = {
   enrolled: () => import("../pages/EnrolledCoursesPage"),
   smartboard: () => import("../pages/SmartBoardPage"),
   activities: () => import("../pages/ActivitiesPage"),
+  logbook: () => import("../pages/LogbookPage"),
   player: () => import("../pages/LmsPlayerPage"),
   module: () => import("../pages/ModulePage"),
   login: () => import("../pages/LoginPage"),
@@ -32,6 +33,7 @@ export const routeLoaders = {
   adminSubmissions: () => import("../pages/admin/SubmissionsPage"),
   adminFiles: () => import("../pages/admin/FilesPage"),
   adminStudents: () => import("../pages/admin/StudentsPage"),
+  adminLogbook: () => import("../pages/admin/AdminLogbookPage"),
   adminLogin: () => import("../pages/admin/AdminLoginPage"),
 };
 
@@ -61,6 +63,8 @@ export function prefetchByPath(path: string): void {
       routeLoaders.player();
     } else if (cleanPath === "/activities") {
       routeLoaders.activities();
+    } else if (cleanPath === "/logbook") {
+      routeLoaders.logbook();
     } else if (cleanPath === "/notifications") {
       routeLoaders.notifications();
     } else if (cleanPath === "/support") {
@@ -74,6 +78,7 @@ export function prefetchByPath(path: string): void {
       if (cleanPath.includes("courses")) routeLoaders.adminCourses();
       else if (cleanPath.includes("students")) routeLoaders.adminStudents();
       else if (cleanPath.includes("submissions")) routeLoaders.adminSubmissions();
+      else if (cleanPath.includes("logbook")) routeLoaders.adminLogbook();
       else if (cleanPath.includes("files")) routeLoaders.adminFiles();
       else routeLoaders.adminDashboard();
     }

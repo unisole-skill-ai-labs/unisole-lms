@@ -359,4 +359,64 @@
   }
 }
 
+/* Print-ready A4 styling for NEP Digital Logbook */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  footer,
+  nav,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .logbook-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+
+  .logbook-print-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto;
+  }
+
+  .logbook-print-sheet tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  .logbook-print-sheet thead {
+    display: table-header-group;
+  }
+
+  .logbook-signature-block {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}
+
+
 

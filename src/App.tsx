@@ -13,6 +13,7 @@ const DashboardPage = lazy(routeLoaders.dashboard);
 const PathwayDetailPage = lazy(routeLoaders.pathwayDetail);
 const EnrolledCoursesPage = lazy(routeLoaders.enrolled);
 const ActivitiesPage = lazy(routeLoaders.activities);
+const LogbookPage = lazy(routeLoaders.logbook);
 const LmsPlayerPage = lazy(routeLoaders.player);
 const ModulePage = lazy(routeLoaders.module);
 const LoginPage = lazy(routeLoaders.login);
@@ -37,6 +38,7 @@ const StudentsPage = lazy(routeLoaders.adminStudents);
 const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage"));
 const AdminCertificatesPage = lazy(() => import("./pages/admin/AdminCertificatesPage"));
 const AdminDoubtsPage = lazy(() => import("./pages/admin/AdminDoubtsPage"));
+const AdminLogbookPage = lazy(routeLoaders.adminLogbook);
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -121,6 +123,7 @@ export default function App() {
         <Route path="attendance" element={<AdminAttendancePage />} />
         <Route path="certificates" element={<AdminCertificatesPage />} />
         <Route path="doubts" element={<AdminDoubtsPage />} />
+        <Route path="logbook" element={<AdminLogbookPage />} />
       </Route>
 
       {/* Main Student LMS Shell */}
@@ -193,6 +196,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ActivitiesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="logbook"
+          element={
+            <ProtectedRoute>
+              <LogbookPage />
             </ProtectedRoute>
           }
         />

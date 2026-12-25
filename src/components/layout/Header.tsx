@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Compass,
   BookOpen,
+  BookOpenCheck,
   LogOut,
   LogIn,
   User,
@@ -53,6 +54,7 @@ export default function Header() {
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },
     { name: "Courses", path: "/enrolled", icon: BookOpen, authRequired: true },
+    { name: "Logbook", path: "/logbook", icon: BookOpenCheck, authRequired: true },
     { name: "SmartBoard", path: "/smartboard", icon: Sparkles, authRequired: true },
   ];
 

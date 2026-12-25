@@ -85,6 +85,7 @@ export const apiSlice = createApi({
     "LessonAiGeneration",
     "Attendance",
     "Notifications",
+    "Logbook",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -1433,8 +1434,134 @@ export const apiSlice = createApi({
       query: () => "/api/orders/dues",
       providesTags: ["User"],
     }),
+
+    // ─── NEP Digital Logbook (120 Hours) ──────────────────────────────────────
+    getLogbookEntries: builder.query<LogbookListResponse, { pathwayId?: string } | void>({
+      query: (params) => {
+        const pathwayId = params && params.pathwayId ? `?pathwayId=${encodeURIComponent(params.pathwayId)}` : "";
+        return `/api/lms/logbook${pathwayId}`;
+      },
+      providesTags: ["Logbook"],
+    }),
+    createLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        pathwayId: string;
+        batchId?: string | null;
+        weekNumber: number;
+        entryDate: string;
+        hoursCompleted: number;
+        summary: string;
+        proofUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/logbook",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    updateLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        id: string;
+        pathwayId?: string;
+        batchId?: string | null;
+        weekNumber?: number;
+        entryDate?: string;
+        hoursCompleted?: number;
+        summary?: string;
+        proofUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    deleteLogbookEntry: builder.mutation<
+      { deleted: boolean; id: string; summary: LogbookSummary },
+      string
+    >({
+      query: (id) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    getLogbookReviewEntries: builder.query<
+      { entries: LogbookEntry[] },
+      { status?: string; pathwayId?: string; batchId?: string; userId?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.userId) qs.set("userId", params.userId);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/logbook/review${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Logbook"],
+    }),
+    verifyLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      { id: string; status: "VERIFIED" | "NEEDS_REVISION"; reviewerNote?: string | null }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}/verify`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
   }),
 });
+
+export type LogbookStatus = "DRAFT" | "SUBMITTED" | "VERIFIED" | "NEEDS_REVISION";
+
+export interface LogbookEntry {
+  id: string;
+  userId: string;
+  pathwayId: string;
+  batchId: string | null;
+  weekNumber: number;
+  entryDate: string;
+  hoursCompleted: number;
+  summary: string;
+  proofUrl: string | null;
+  status: LogbookStatus;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  reviewerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  studentName?: string | null;
+  studentPhone?: string | null;
+  studentEmail?: string | null;
+  pathwayTitle?: string | null;
+  verifierName?: string | null;
+}
+
+export interface LogbookSummary {
+  totalHours: number;
+  verifiedHours: number;
+  targetHours: number;
+  progressPct: number;
+}
+
+export interface LogbookListResponse {
+  entries: LogbookEntry[];
+  summary: LogbookSummary;
+}
 
 export const {
   useCheckUserMutation,
@@ -1571,4 +1698,10 @@ export const {
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
   useGetMyDuesQuery,
+  useGetLogbookEntriesQuery,
+  useCreateLogbookEntryMutation,
+  useUpdateLogbookEntryMutation,
+  useDeleteLogbookEntryMutation,
+  useGetLogbookReviewEntriesQuery,
+  useVerifyLogbookEntryMutation,
 } = apiSlice;
