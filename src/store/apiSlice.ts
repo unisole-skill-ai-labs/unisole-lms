@@ -1433,6 +1433,47 @@ export const apiSlice = createApi({
       query: () => "/api/orders/dues",
       providesTags: ["User"],
     }),
+
+    // ─── One-Click Batch NEP 2025 Certificates ────────────────────────────────
+    getCertificateNepBatches: builder.query<
+      {
+        batches: Array<{
+          id: string;
+          name: string;
+          status: string;
+          pathwayTitle: string | null;
+          mentorName: string | null;
+          studentCount: number;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/admin/certificates/nep-batches",
+      providesTags: ["Certificates"],
+    }),
+    batchGenerateNepCertificates: builder.mutation<
+      {
+        batchName: string;
+        generated: number;
+        skipped: number;
+        certificates: any[];
+      },
+      {
+        batchId: string;
+        programName?: string | null;
+        mentorName?: string | null;
+        credits?: number;
+        durationHours?: number;
+        issuedAt?: string | null;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/admin/certificates/batch-generate",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
   }),
 });
 
@@ -1571,4 +1612,6 @@ export const {
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
   useGetMyDuesQuery,
+  useGetCertificateNepBatchesQuery,
+  useBatchGenerateNepCertificatesMutation,
 } = apiSlice;
