@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useDispatch } from "react-redux";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 import { GraduationCap, Loader2, Lock } from "lucide-react";
 import {
   useAdminLoginMutation,
@@ -15,9 +15,29 @@ export default function CollegeLoginPage() {
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const dispatch = useDispatch();
+  const { isAuthenticated, user } = useSelector((state: any) => state.auth);
   const [passwordLogin, { isLoading: isPhoneLoading }] = usePasswordLoginMutation();
   const [adminLogin, { isLoading: isAdminLoading }] = useAdminLoginMutation();
   const isLoading = isPhoneLoading || isAdminLoading;
+
+  const userRoles = Array.from(
+    new Set(
+      [
+        user?.role,
+        ...(Array.isArray(user?.roles) ? user.roles : []),
+        ...(Array.isArray(user?.metadata?.roles) ? user.metadata.roles : []),
+      ]
+        .filter(Boolean)
+        .map((r: any) => String(r).toUpperCase())
+    )
+  );
+  const canAccessCollegePortal = userRoles.some((r) =>
+    ["COLLEGE_COORDINATOR", "FACULTY_SUPERVISOR", "ADMIN", "SUPER_ADMIN"].includes(r)
+  );
+
+  if (isAuthenticated && canAccessCollegePortal) {
+    return <Navigate to="/college" replace />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
