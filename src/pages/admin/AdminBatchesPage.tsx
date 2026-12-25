@@ -87,6 +87,9 @@ export default function AdminBatchesPage() {
   // Roster Modal
   const [rosterBatch, setRosterBatch] = useState<InternshipBatch | null>(null);
   const [studentSearch, setStudentSearch] = useState("");
+  const [collegeFilter, setCollegeFilter] = useState("");
+  const [programFilter, setProgramFilter] = useState("");
+  const [courseFilter, setCourseFilter] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [rosterError, setRosterError] = useState<string | null>(null);
 
@@ -100,9 +103,46 @@ export default function AdminBatchesPage() {
     {
       batchId: rosterBatch?.id,
       search: studentSearch.trim() || undefined,
-      limit: 50,
+      limit: 500,
     },
     { skip: !rosterBatch }
+  );
+
+  const allCandidates = candidateData?.students || [];
+
+  const collegeOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(allCandidates.map((s) => (s.collegeName || "").trim()).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b)),
+    [allCandidates]
+  );
+
+  const programOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(allCandidates.map((s) => (s.programName || "").trim()).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b)),
+    [allCandidates]
+  );
+
+  const courseOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(allCandidates.map((s) => (s.selectedPathwayTitle || "").trim()).filter(Boolean))
+      ).sort((a, b) => a.localeCompare(b)),
+    [allCandidates]
+  );
+
+  const filteredCandidates = useMemo(
+    () =>
+      allCandidates.filter((s) => {
+        if (collegeFilter && (s.collegeName || "").trim() !== collegeFilter) return false;
+        if (programFilter && (s.programName || "").trim() !== programFilter) return false;
+        if (courseFilter && (s.selectedPathwayTitle || "").trim() !== courseFilter) return false;
+        return true;
+      }),
+    [allCandidates, collegeFilter, programFilter, courseFilter]
   );
 
   const [assignStudents, { isLoading: isAssigning }] = useAssignStudentsToBatchMutation();
@@ -408,6 +448,9 @@ export default function AdminBatchesPage() {
                     onClick={() => {
                       setRosterBatch(batch);
                       setStudentSearch("");
+                      setCollegeFilter("");
+                      setProgramFilter("");
+                      setCourseFilter("");
                       setSelectedUserIds(new Set());
                       setRosterError(null);
                     }}
@@ -441,7 +484,7 @@ export default function AdminBatchesPage() {
 
       {/* Create / Edit Batch Modal */}
       {formOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -624,7 +667,7 @@ export default function AdminBatchesPage() {
 
       {/* Manage Roster Modal */}
       {rosterBatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <div>
@@ -718,15 +761,83 @@ export default function AdminBatchesPage() {
                   </button>
                 </div>
 
-                <div className="relative mb-3">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={studentSearch}
-                    onChange={(e) => setStudentSearch(e.target.value)}
-                    placeholder="Search name, phone, college, roll no..."
-                    className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
+                <div className="space-y-2 mb-3">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={studentSearch}
+                      onChange={(e) => setStudentSearch(e.target.value)}
+                      placeholder="Search name, phone, college, roll no..."
+                      className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                    <select
+                      value={collegeFilter}
+                      onChange={(e) => setCollegeFilter(e.target.value)}
+                      className="px-2 py-1.5 rounded-lg text-[11px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 truncate"
+                    >
+                      <option value="">All Colleges</option>
+                      {collegeOptions.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={programFilter}
+                      onChange={(e) => setProgramFilter(e.target.value)}
+                      className="px-2 py-1.5 rounded-lg text-[11px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 truncate"
+                    >
+                      <option value="">All Programs</option>
+                      {programOptions.map((p) => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={courseFilter}
+                      onChange={(e) => setCourseFilter(e.target.value)}
+                      className="px-2 py-1.5 rounded-lg text-[11px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 truncate"
+                    >
+                      <option value="">All Courses</option>
+                      {courseOptions.map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Showing {filteredCandidates.length} student(s)</span>
+                    <div className="flex items-center gap-2">
+                      {filteredCandidates.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedUserIds(
+                              new Set(filteredCandidates.map((s) => s.userId))
+                            )
+                          }
+                          className="text-sky-600 dark:text-sky-400 font-semibold hover:underline cursor-pointer"
+                        >
+                          Select visible
+                        </button>
+                      )}
+                      {(collegeFilter || programFilter || courseFilter || selectedUserIds.size > 0) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCollegeFilter("");
+                            setProgramFilter("");
+                            setCourseFilter("");
+                            setSelectedUserIds(new Set());
+                          }}
+                          className="text-slate-500 hover:text-slate-700 font-semibold cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
@@ -735,12 +846,12 @@ export default function AdminBatchesPage() {
                       <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
                       <span>Searching students...</span>
                     </div>
-                  ) : (candidateData?.students || []).length === 0 ? (
+                  ) : filteredCandidates.length === 0 ? (
                     <p className="text-xs text-slate-500 dark:text-slate-400 py-4">
                       No matching unassigned students found.
                     </p>
                   ) : (
-                    (candidateData?.students || []).map((s) => {
+                    filteredCandidates.map((s) => {
                       const checked = selectedUserIds.has(s.userId);
                       return (
                         <label
@@ -764,6 +875,11 @@ export default function AdminBatchesPage() {
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                               {[s.phone, s.collegeName, s.programName].filter(Boolean).join(" · ")}
                             </p>
+                            {s.selectedPathwayTitle && (
+                              <p className="text-[10px] font-medium text-sky-600 dark:text-sky-400 truncate mt-0.5">
+                                {s.selectedPathwayTitle}
+                              </p>
+                            )}
                           </div>
                         </label>
                       );

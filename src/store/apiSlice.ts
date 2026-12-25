@@ -1539,7 +1539,15 @@ export const apiSlice = createApi({
     }),
     getUnassignedBatchStudents: builder.query<
       { students: UnassignedStudentCandidate[] },
-      { batchId?: string; search?: string; pathwayId?: string; limit?: number } | void
+      | {
+          batchId?: string;
+          search?: string;
+          pathwayId?: string;
+          college?: string;
+          program?: string;
+          limit?: number;
+        }
+      | void
     >({
       query: (params) => {
         const qs = new URLSearchParams();
@@ -1547,6 +1555,8 @@ export const apiSlice = createApi({
           if (params.batchId) qs.set("batchId", params.batchId);
           if (params.search) qs.set("search", params.search);
           if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.college) qs.set("college", params.college);
+          if (params.program) qs.set("program", params.program);
           if (params.limit) qs.set("limit", String(params.limit));
         }
         const queryStr = qs.toString();
