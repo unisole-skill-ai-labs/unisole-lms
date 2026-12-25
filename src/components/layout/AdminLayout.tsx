@@ -19,6 +19,7 @@ import {
   X,
   Award,
   MessageSquare,
+  FileText,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -132,6 +133,12 @@ export default function AdminLayout() {
             name: "Doubts",
             path: "/admin/doubts",
             icon: MessageSquare,
+            end: false,
+          },
+          {
+            name: "Reports & Marks",
+            path: "/admin/reports",
+            icon: FileText,
             end: false,
           },
         ]
