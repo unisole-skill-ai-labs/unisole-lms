@@ -85,6 +85,7 @@ export const apiSlice = createApi({
     "LessonAiGeneration",
     "Attendance",
     "Notifications",
+    "CollegePortal",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -1433,8 +1434,170 @@ export const apiSlice = createApi({
       query: () => "/api/orders/dues",
       providesTags: ["User"],
     }),
+
+    // ─── Read-Only College Partner Portal ─────────────────────────────────────
+    getCollegeMe: builder.query<CollegeMeResponse, { collegeId?: string } | void>({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/me${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeColleges: builder.query<{ colleges: Array<{ id: string; name: string | null }> }, void>({
+      query: () => "/api/college/colleges",
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeStudents: builder.query<
+      { students: CollegeStudentRow[] },
+      { collegeId?: string; search?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.search) qs.set("search", params.search);
+        }
+        const s = qs.toString();
+        return `/api/college/students${s ? `?${s}` : ""}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeBatches: builder.query<
+      { batches: CollegeBatchRow[] },
+      { collegeId?: string } | void
+    >({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/batches${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeLogbooks: builder.query<
+      { entries: CollegeLogbookRow[] },
+      { collegeId?: string; status?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.status) qs.set("status", params.status);
+        }
+        const s = qs.toString();
+        return `/api/college/logbooks${s ? `?${s}` : ""}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    verifyCollegeLogbookEntry: builder.mutation<
+      { entry: { id: string; status: string; verifiedAt: string | null; reviewerNote: string | null } },
+      { id: string; collegeId?: string; reviewerNote?: string | null }
+    >({
+      query: ({ id, collegeId, reviewerNote }) => {
+        const qs = collegeId ? `?collegeId=${encodeURIComponent(collegeId)}` : "";
+        return {
+          url: `/api/college/logbooks/${encodeURIComponent(id)}/verify${qs}`,
+          method: "PATCH",
+          body: { reviewerNote },
+        };
+      },
+      invalidatesTags: ["CollegePortal"],
+    }),
+    getCollegeReports: builder.query<
+      { reports: CollegeReportRow[] },
+      { collegeId?: string } | void
+    >({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/reports${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
   }),
 });
+
+export interface CollegeMeResponse {
+  scope: {
+    userId: string;
+    role: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR" | "ADMIN";
+    collegeId: string | null;
+    collegeName: string | null;
+    isAdminPreview: boolean;
+  };
+  features: { hasBatches: boolean; hasLogbook: boolean; hasReports: boolean };
+  summary: {
+    totalStudents: number;
+    paidStudents: number;
+    pendingStudents: number;
+    batchCount: number;
+    avgVerifiedHours: number;
+    reportsSubmitted: number;
+    certificatesIssued: number;
+  };
+}
+
+export interface CollegeStudentRow {
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  pathwayTitle: string | null;
+  paymentStatus: "PAID" | "PENDING";
+  batchName: string | null;
+  totalHours: number;
+  verifiedHours: number;
+  reportStatus: string | null;
+  totalMarks: number | null;
+  certificateNumber: string | null;
+}
+
+export interface CollegeBatchRow {
+  id: string;
+  name: string;
+  groupingLevel: string;
+  pathwayTitle: string | null;
+  collegeName: string | null;
+  mentorName: string | null;
+  supervisorName: string | null;
+  capacity: number;
+  scheduleText: string | null;
+  meetingLink: string | null;
+  status: string;
+  studentCount: number;
+}
+
+export interface CollegeLogbookRow {
+  id: string;
+  userId: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  pathwayTitle: string | null;
+  weekNumber: number;
+  entryDate: string;
+  hoursCompleted: number;
+  summary: string;
+  proofUrl: string | null;
+  status: string;
+  reviewerNote: string | null;
+  verifiedAt: string | null;
+}
+
+export interface CollegeReportRow {
+  id: string;
+  userId: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  pathwayTitle: string | null;
+  reportTitle: string | null;
+  draftFileUrl: string | null;
+  status: string;
+  reportMarks: number | null;
+  vivaMarks: number | null;
+  totalMarks: number | null;
+  reviewerNote: string | null;
+  updatedAt: string;
+}
 
 export const {
   useCheckUserMutation,
@@ -1571,4 +1734,11 @@ export const {
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
   useGetMyDuesQuery,
+  useGetCollegeMeQuery,
+  useGetCollegeCollegesQuery,
+  useGetCollegeStudentsQuery,
+  useGetCollegeBatchesQuery,
+  useGetCollegeLogbooksQuery,
+  useVerifyCollegeLogbookEntryMutation,
+  useGetCollegeReportsQuery,
 } = apiSlice;

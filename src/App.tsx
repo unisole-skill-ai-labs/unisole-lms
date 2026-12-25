@@ -37,6 +37,8 @@ const StudentsPage = lazy(routeLoaders.adminStudents);
 const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage"));
 const AdminCertificatesPage = lazy(() => import("./pages/admin/AdminCertificatesPage"));
 const AdminDoubtsPage = lazy(() => import("./pages/admin/AdminDoubtsPage"));
+const CollegeLoginPage = lazy(() => import("./pages/college/CollegeLoginPage"));
+const CollegeDashboardPage = lazy(() => import("./pages/college/CollegeDashboardPage"));
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -76,6 +78,39 @@ export default function App() {
               <AdminLoginPage />
             </Suspense>
           </ChunkErrorBoundary>
+        }
+      />
+
+      {/* Dedicated College Partner Portal (Read-Only) */}
+      <Route
+        path="/college/login"
+        element={
+          <ChunkErrorBoundary>
+            <Suspense fallback={<PageSkeletonFallback />}>
+              <CollegeLoginPage />
+            </Suspense>
+          </ChunkErrorBoundary>
+        }
+      />
+      <Route
+        path="/college"
+        element={
+          <ProtectedRoute
+            allowedRoles={[
+              "COLLEGE_COORDINATOR",
+              "FACULTY_SUPERVISOR",
+              "ADMIN",
+              "SUPER_ADMIN",
+            ]}
+            redirectTo="/dashboard"
+            loginPath="/college/login"
+          >
+            <ChunkErrorBoundary>
+              <Suspense fallback={<PageSkeletonFallback />}>
+                <CollegeDashboardPage />
+              </Suspense>
+            </ChunkErrorBoundary>
+          </ProtectedRoute>
         }
       />
 
