@@ -12,21 +12,27 @@ import {
   Loader2,
   LogOut,
   Search,
+  Trash2,
+  UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import {
   useGetCollegeBatchesQuery,
   useGetCollegeCollegesQuery,
+  useGetCollegeFacultyQuery,
   useGetCollegeLogbooksQuery,
   useGetCollegeMeQuery,
   useGetCollegeReportsQuery,
   useGetCollegeStudentsQuery,
+  useRemoveCollegeFacultyRoleMutation,
+  useUpsertCollegeFacultyMutation,
   useVerifyCollegeLogbookEntryMutation,
 } from "../../store/apiSlice";
 import { logout } from "../../store/authSlice";
 import { extractErrorMessage } from "../../utils/error";
 
-type Tab = "students" | "batches" | "logbooks" | "reports";
+type Tab = "students" | "batches" | "logbooks" | "reports" | "faculty";
 
 function exportCsv(filename: string, headers: string[], rows: Array<Array<string | number | null | undefined>>) {
   const esc = (v: unknown) => {
@@ -72,7 +78,59 @@ export default function CollegeDashboardPage() {
   const { data: reportsData } = useGetCollegeReportsQuery(collegeQueryArg, {
     skip: tab !== "reports",
   });
+  const { data: facultyData, isLoading: facultyLoading } = useGetCollegeFacultyQuery(undefined, {
+    skip: !meData?.scope.isAdminPreview,
+  });
   const [verifyLogbook, { isLoading: verifying }] = useVerifyCollegeLogbookEntryMutation();
+  const [upsertFaculty, { isLoading: savingFaculty }] = useUpsertCollegeFacultyMutation();
+  const [removeFaculty, { isLoading: removingFaculty }] = useRemoveCollegeFacultyRoleMutation();
+
+  const [facultyModalOpen, setFacultyModalOpen] = useState(false);
+  const [facName, setFacName] = useState("");
+  const [facPhone, setFacPhone] = useState("");
+  const [facEmail, setFacEmail] = useState("");
+  const [facPassword, setFacPassword] = useState("");
+  const [facRole, setFacRole] = useState<"COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR">("COLLEGE_COORDINATOR");
+  const [facCollegeId, setFacCollegeId] = useState("");
+  const [facError, setFacError] = useState<string | null>(null);
+  const [facSuccess, setFacSuccess] = useState<string | null>(null);
+
+  const handleSaveFaculty = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFacError(null);
+    setFacSuccess(null);
+    try {
+      const res = await upsertFaculty({
+        name: facName.trim(),
+        phone: facPhone.trim(),
+        email: facEmail.trim() || null,
+        password: facPassword,
+        collegeRole: facRole,
+        collegeId: facCollegeId,
+      }).unwrap();
+      setFacSuccess(
+        `${res.created ? "Created" : "Updated"} ${res.faculty.name} (${res.faculty.collegeRole}). User ID: ${res.faculty.id}`
+      );
+      setFacName("");
+      setFacPhone("");
+      setFacEmail("");
+      setFacPassword("");
+      setFacultyModalOpen(false);
+      setTab("faculty");
+    } catch (err) {
+      setFacError(extractErrorMessage(err, "Failed to save faculty account."));
+    }
+  };
+
+  const handleRemoveFaculty = async (userId: string, name?: string | null) => {
+    if (!window.confirm(`Remove college portal access for ${name || userId}?`)) return;
+    setActionError(null);
+    try {
+      await removeFaculty(userId).unwrap();
+    } catch (err) {
+      setActionError(extractErrorMessage(err, "Failed to remove faculty access."));
+    }
+  };
 
   const handleLogout = () => {
     dispatch(logout());
@@ -156,20 +214,34 @@ export default function CollegeDashboardPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {scope?.isAdminPreview && (collegesData?.colleges?.length || 0) > 0 && (
-              <select
-                value={selectedCollegeId}
-                onChange={(e) => setSelectedCollegeId(e.target.value)}
-                className="px-3 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
-              >
-                <option value="">All Colleges (Preview)</option>
-                {(collegesData?.colleges || []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name || c.id}
-                  </option>
-                ))}
-              </select>
+          <div className="flex flex-wrap items-center gap-2">
+            {scope?.isAdminPreview && (
+              <>
+                <select
+                  value={selectedCollegeId}
+                  onChange={(e) => setSelectedCollegeId(e.target.value)}
+                  className="px-3 py-1.5 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
+                >
+                  <option value="">All Colleges (Preview)</option>
+                  {(collegesData?.colleges || []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name || c.id}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFacError(null);
+                    setFacCollegeId(selectedCollegeId || "");
+                    setFacultyModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Add Faculty</span>
+                </button>
+              </>
             )}
 
             <button
@@ -223,6 +295,9 @@ export default function CollegeDashboardPage() {
               { id: "batches", label: "Batches", icon: Layers },
               { id: "logbooks", label: "Logbooks (120h)", icon: BookOpenCheck },
               { id: "reports", label: "Reports & Marks", icon: FileText },
+              ...(scope?.isAdminPreview
+                ? [{ id: "faculty" as const, label: "Faculty & Coordinators", icon: UserPlus }]
+                : []),
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -465,7 +540,182 @@ export default function CollegeDashboardPage() {
             </table>
           </div>
         )}
+
+        {/* FACULTY TAB (Admin only) */}
+        {tab === "faculty" && scope?.isAdminPreview && (
+          <div className="space-y-3">
+            {facSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {facSuccess}
+              </div>
+            )}
+            <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-100 dark:border-slate-800 text-slate-500 uppercase">
+                  <tr>
+                    <th className="py-3 px-4">Name &amp; User ID</th>
+                    <th className="py-3 px-4">Phone / Email</th>
+                    <th className="py-3 px-4">College</th>
+                    <th className="py-3 px-4">Role</th>
+                    <th className="py-3 px-4">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {facultyLoading ? (
+                    <tr><td colSpan={5} className="p-6 text-slate-400">Loading faculty...</td></tr>
+                  ) : (facultyData?.faculty || []).length === 0 ? (
+                    <tr><td colSpan={5} className="p-6 text-center text-slate-500">No college faculty added yet. Click &ldquo;Add Faculty&rdquo; above to create one.</td></tr>
+                  ) : (
+                    (facultyData?.faculty || []).map((f) => (
+                      <tr key={f.id}>
+                        <td className="py-3 px-4">
+                          <p className="font-semibold">{f.name || "—"}</p>
+                          <p className="text-[11px] font-mono text-slate-400">{f.id}</p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <p>{f.phone}</p>
+                          <p className="text-slate-500">{f.email || "—"}</p>
+                        </td>
+                        <td className="py-3 px-4">{f.collegeName || f.collegeId || "—"}</td>
+                        <td className="py-3 px-4">
+                          <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-semibold">
+                            {f.collegeRole}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <button
+                            type="button"
+                            disabled={removingFaculty}
+                            onClick={() => handleRemoveFaculty(f.id, f.name)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
       </main>
+
+      {/* Add Faculty / Coordinator Modal */}
+      {facultyModalOpen && (
+        <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+              <h2 className="text-base font-bold">Add College Faculty / Coordinator</h2>
+              <button
+                type="button"
+                onClick={() => !savingFaculty && setFacultyModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveFaculty} className="p-5 space-y-3 text-xs">
+              {facError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 font-semibold">
+                  {facError}
+                </div>
+              )}
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Full Name *</span>
+                <input
+                  required
+                  value={facName}
+                  onChange={(e) => setFacName(e.target.value)}
+                  placeholder="Dr. Rajesh Sharma"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Mobile Number (10 digits) *</span>
+                <input
+                  type="tel"
+                  required
+                  value={facPhone}
+                  onChange={(e) => setFacPhone(e.target.value)}
+                  placeholder="9876543210"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Email (optional)</span>
+                <input
+                  type="email"
+                  value={facEmail}
+                  onChange={(e) => setFacEmail(e.target.value)}
+                  placeholder="faculty@college.edu.in"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Role *</span>
+                <select
+                  value={facRole}
+                  onChange={(e) =>
+                    setFacRole(e.target.value as "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR")
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                >
+                  <option value="COLLEGE_COORDINATOR">College Internship Coordinator (whole college)</option>
+                  <option value="FACULTY_SUPERVISOR">Faculty Supervisor (assigned batches + verify)</option>
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">College *</span>
+                <select
+                  required
+                  value={facCollegeId}
+                  onChange={(e) => setFacCollegeId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                >
+                  <option value="">Select college...</option>
+                  {(collegesData?.colleges || []).map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name || c.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block space-y-1">
+                <span className="font-semibold text-slate-600 dark:text-slate-300">Temporary Password (min 6 chars) *</span>
+                <input
+                  type="text"
+                  required
+                  minLength={6}
+                  value={facPassword}
+                  onChange={(e) => setFacPassword(e.target.value)}
+                  placeholder="e.g. College@2026"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                />
+              </label>
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => !savingFaculty && setFacultyModalOpen(false)}
+                  className="px-4 py-2 rounded-xl font-semibold border border-slate-200 dark:border-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingFaculty}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 cursor-pointer"
+                >
+                  {savingFaculty && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Save Faculty</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
