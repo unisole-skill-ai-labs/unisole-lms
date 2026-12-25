@@ -668,7 +668,7 @@ export default function AdminBatchesPage() {
       {/* Manage Roster Modal */}
       {rosterBatch && (
         <div className="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+          <div className="w-full max-w-4xl rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden h-[82vh] max-h-[760px] min-h-[420px] flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h2 className="text-base font-bold text-slate-900 dark:text-white">
@@ -694,9 +694,9 @@ export default function AdminBatchesPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800 flex-1 overflow-hidden">
+            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800 flex-1 min-h-0 overflow-hidden">
               {/* Left: Assigned Members */}
-              <div className="p-4 flex flex-col overflow-hidden">
+              <div className="p-4 flex flex-col min-h-0 overflow-hidden">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
                   Assigned Students ({rosterData?.members.length || 0})
                 </h3>
@@ -745,7 +745,7 @@ export default function AdminBatchesPage() {
               </div>
 
               {/* Right: Add Unassigned Students */}
-              <div className="p-4 flex flex-col overflow-hidden">
+              <div className="p-4 flex flex-col min-h-0 overflow-hidden">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Add Students
