@@ -87,6 +87,7 @@ export const apiSlice = createApi({
     "Notifications",
     "Logbook",
     "Batches",
+    "Reports",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -1666,8 +1667,136 @@ export const apiSlice = createApi({
       },
       providesTags: ["Batches"],
     }),
+
+    // ─── HPU NEP 2025 Internship Reports & Marks (50 + 50) ────────────────────
+    getReportTemplate: builder.query<HpuReportTemplate, void>({
+      query: () => "/api/lms/reports/template",
+    }),
+    getMyReports: builder.query<
+      { reports: InternshipReport[] },
+      { pathwayId?: string } | void
+    >({
+      query: (params) => {
+        const pathwayId =
+          params && params.pathwayId
+            ? `?pathwayId=${encodeURIComponent(params.pathwayId)}`
+            : "";
+        return `/api/lms/reports/me${pathwayId}`;
+      },
+      providesTags: ["Reports"],
+    }),
+    saveMyReport: builder.mutation<
+      { report: InternshipReport },
+      {
+        pathwayId: string;
+        batchId?: string | null;
+        reportTitle?: string | null;
+        workProfile?: string | null;
+        learningSummary?: string | null;
+        challengesFaced?: string | null;
+        draftFileUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/reports/me",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Reports"],
+    }),
+    getReportReviewList: builder.query<
+      { reports: InternshipReport[] },
+      { status?: string; pathwayId?: string; batchId?: string; userId?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.userId) qs.set("userId", params.userId);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/reports/review${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Reports"],
+    }),
+    evaluateReport: builder.mutation<
+      { report: InternshipReport },
+      {
+        id: string;
+        status?: "NEEDS_REVISION" | "APPROVED";
+        reportMarks?: number | null;
+        vivaMarks?: number | null;
+        externalMentorMarks?: number | null;
+        reviewerNote?: string | null;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/reports/${encodeURIComponent(id)}/evaluate`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Reports"],
+    }),
   }),
 });
+
+export type InternshipReportStatus = "DRAFT" | "SUBMITTED" | "NEEDS_REVISION" | "APPROVED";
+
+export interface HpuReportTemplate {
+  notificationRef: string;
+  credits: number;
+  durationHours: number;
+  totalMarks: number;
+  evaluationBreakdown: {
+    reportMarksMax: number;
+    vivaMarksMax: number;
+  };
+  organizationProfile: {
+    name: string;
+    mode: string;
+    summary: string;
+    deliverables: string[];
+  };
+  sections: Array<{
+    number: number;
+    title: string;
+    source: string;
+  }>;
+}
+
+export interface InternshipReport {
+  id: string;
+  userId: string;
+  pathwayId: string;
+  batchId: string | null;
+  reportTitle: string | null;
+  workProfile: string | null;
+  learningSummary: string | null;
+  challengesFaced: string | null;
+  draftFileUrl: string | null;
+  status: InternshipReportStatus;
+  reportMarks: number | null;
+  vivaMarks: number | null;
+  externalMentorMarks: number | null;
+  totalMarks: number | null;
+  reviewerNote: string | null;
+  evaluatedBy: string | null;
+  evaluatedAt: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  studentName?: string | null;
+  studentPhone?: string | null;
+  studentEmail?: string | null;
+  collegeName?: string | null;
+  universityRollNumber?: string | null;
+  pathwayTitle?: string | null;
+  evaluatorName?: string | null;
+}
 
 export type LogbookStatus = "DRAFT" | "SUBMITTED" | "VERIFIED" | "NEEDS_REVISION";
 
@@ -1909,4 +2038,9 @@ export const {
   useAssignStudentsToBatchMutation,
   useRemoveStudentFromBatchMutation,
   useGetUnassignedBatchStudentsQuery,
+  useGetReportTemplateQuery,
+  useGetMyReportsQuery,
+  useSaveMyReportMutation,
+  useGetReportReviewListQuery,
+  useEvaluateReportMutation,
 } = apiSlice;
