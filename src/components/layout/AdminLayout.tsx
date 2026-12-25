@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   LayoutDashboard,
   BookOpen,
+  BookOpenCheck,
   Calendar,
   CalendarCheck,
   Users,
@@ -132,6 +133,12 @@ export default function AdminLayout() {
             name: "Doubts",
             path: "/admin/doubts",
             icon: MessageSquare,
+            end: false,
+          },
+          {
+            name: "Logbook",
+            path: "/admin/logbook",
+            icon: BookOpenCheck,
             end: false,
           },
         ]

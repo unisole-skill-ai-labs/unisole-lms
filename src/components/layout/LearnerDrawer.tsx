@@ -7,6 +7,7 @@ import {
   Calendar,
   Activity,
   BookOpen,
+  BookOpenCheck,
   Bell,
   HelpCircle,
   X,
@@ -234,6 +235,12 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
       name: "Courses",
       icon: BookOpen,
       to: "/enrolled",
+    },
+    {
+      id: "logbook",
+      name: "Logbook",
+      icon: BookOpenCheck,
+      to: "/logbook",
     },
     {
       id: "notifications",
