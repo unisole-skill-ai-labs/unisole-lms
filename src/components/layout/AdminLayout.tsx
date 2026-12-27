@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, Suspense } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import ChunkErrorBoundary from "../common/ChunkErrorBoundary";
 import PageSkeletonFallback from "../common/PageSkeletonFallback";
+import CommandPalette from "../ui/CommandPalette";
 import { useSelector, useDispatch } from "react-redux";
 import {
   LayoutGrid,
@@ -19,6 +21,7 @@ import {
   X,
   Award,
   MessageSquare,
+  Search,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -32,6 +35,7 @@ export default function AdminLayout() {
   const { theme, toggleTheme } = useTheme();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -69,12 +73,10 @@ export default function AdminLayout() {
   });
   const toReviewCount = Number(summaryLiteRes?.data?.toReview || 0);
 
-  // Close mobile drawer on route change
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
 
-  // Escape key & focus trap for mobile drawer (< 768px)
   useEffect(() => {
     if (!mobileMenuOpen) return;
     const drawer = drawerRef.current;
@@ -83,30 +85,15 @@ export default function AdminLayout() {
     const focusables = drawer
       ? Array.from(drawer.querySelectorAll<HTMLElement>(focusableSelector))
       : [];
-    if (focusables.length > 0) {
-      focusables[0].focus();
-    }
+    if (focusables.length > 0) focusables[0].focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
         setMobileMenuOpen(false);
         menuButtonRef.current?.focus();
-        return;
-      }
-      if (e.key === "Tab" && focusables.length > 0) {
-        const first = focusables[0];
-        const last = focusables[focusables.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
       }
     };
-
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [mobileMenuOpen]);
@@ -187,73 +174,54 @@ export default function AdminLayout() {
         end={item.end}
         onClick={() => setMobileMenuOpen(false)}
         className={({ isActive }) =>
-          `flex items-center justify-between px-3 py-2.5 rounded-xl text-sm transition-colors ${
+          `relative flex items-center justify-between px-3 py-2 rounded-lg text-[13px] transition-colors ${
             isActive
-              ? "bg-slate-100 text-slate-900 dark:bg-sky-500/15 dark:text-sky-400 font-semibold"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-slate-100 font-medium"
+              ? "text-indigo-700 dark:text-indigo-300 font-semibold"
+              : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 font-medium"
           }`
         }
       >
-        <span className="flex items-center gap-2.5 truncate">
-          <Icon className="w-4 h-4 stroke-[2] shrink-0" />
-          <span className="truncate">{item.name}</span>
-        </span>
-        {typeof item.badge === "number" && item.badge > 0 && (
-          <span
-            data-testid="submissions-pending-badge"
-            className="ml-2 px-2 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 shrink-0"
-          >
-            {item.badge}
-          </span>
+        {({ isActive }) => (
+          <>
+            {isActive && (
+              <motion.span
+                layoutId="admin-active-nav"
+                transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-lg bg-indigo-50/90 dark:bg-indigo-500/15 ring-1 ring-indigo-200/70 dark:ring-indigo-500/25"
+              />
+            )}
+            <span className="relative z-10 flex items-center gap-2.5 truncate">
+              <Icon className="w-4 h-4 stroke-[1.85] shrink-0" />
+              <span className="truncate">{item.name}</span>
+            </span>
+            {typeof item.badge === "number" && item.badge > 0 && (
+              <span
+                data-testid="submissions-pending-badge"
+                className="relative z-10 ml-2 px-1.5 py-0.5 text-[10px] font-bold tabular-nums rounded-md bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300 shrink-0"
+              >
+                {item.badge}
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     );
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#070A11] text-slate-800 dark:text-slate-100 flex flex-col md:flex-row antialiased">
-      {/* Mobile Topbar (< 768px) */}
-      <header className="md:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] sticky top-0 z-30">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-sky-500 flex items-center justify-center text-white dark:text-slate-950 font-bold text-sm shadow-sm">
-            <LayoutGrid className="w-4 h-4" />
-          </div>
-          <span className="font-bold text-sm text-slate-900 dark:text-white tracking-tight">
-            Unisole Admin
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            aria-label="Toggle theme"
-          >
-            {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            ref={menuButtonRef}
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
-            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100 flex flex-col md:flex-row antialiased">
+      <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
 
       {/* Mobile Drawer Backdrop */}
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-950/50 md:hidden"
+          className="fixed inset-0 z-40 bg-zinc-950/55 backdrop-blur-[2px] md:hidden"
           aria-hidden="true"
           onClick={() => setMobileMenuOpen(false)}
         />
       )}
 
-      {/* Fixed Sidebar on Desktop (w-60 = 240px), Drawer on Mobile (< 768px) */}
+      {/* Fixed Sidebar on Desktop (w-64), Drawer on Mobile */}
       <aside
         ref={drawerRef}
         role={mobileMenuOpen ? "dialog" : undefined}
@@ -263,51 +231,67 @@ export default function AdminLayout() {
           mobileMenuOpen
             ? "fixed inset-y-0 left-0 z-50 flex w-64 shadow-2xl"
             : "hidden"
-        } md:flex md:static md:w-60 flex-col shrink-0 border-r border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-[#0B1120] md:sticky md:top-0 md:h-screen select-none overflow-y-auto`}
+        } md:flex md:static md:w-64 flex-col shrink-0 border-r border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#0E0E11] md:sticky md:top-0 md:h-screen select-none overflow-y-auto`}
       >
         {/* Brand Header */}
-        <div className="px-4 py-4 border-b border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+        <div className="h-14 px-4 border-b border-zinc-200/70 dark:border-zinc-800/80 flex items-center justify-between">
           <Link
             to="/admin"
             onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-2.5 group overflow-hidden"
+            className="flex items-center gap-2.5 overflow-hidden"
           >
-            <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-sky-500 flex items-center justify-center text-white dark:text-slate-950 font-bold text-sm shadow-sm shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shadow-indigo-500/25 shrink-0">
               <LayoutGrid className="w-4 h-4" />
             </div>
-            <span className="font-bold text-sm text-slate-900 dark:text-white tracking-tight truncate">
-              Unisole Admin
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-display font-bold text-sm text-zinc-950 dark:text-zinc-50 tracking-tight truncate">
+                Unisole
+              </span>
+              <span className="rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                Studio
+              </span>
+            </div>
           </Link>
 
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="hidden md:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-              title="Toggle theme"
-              aria-label="Toggle theme"
-            >
-              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              className="md:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="Close menu"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            aria-label="Close menu"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Quick Command Search Button inside Sidebar */}
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => setCmdOpen(true)}
+            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-xs text-zinc-500 dark:text-zinc-400 transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 truncate">
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span>Quick jump...</span>
+            </span>
+            <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
+              Ctrl K
+            </kbd>
+          </button>
         </div>
 
         {/* Primary Navigation */}
-        <nav className="px-3 py-3 space-y-1" aria-label="Main navigation">
+        <nav className="px-3 py-4 space-y-0.5" aria-label="Main navigation">
+          <div className="pb-1.5 px-3">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Workspace
+            </span>
+          </div>
           {primaryItems.map(renderNavLink)}
 
-          <div className="pt-4 pb-1 px-3">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Schedule
+          <div className="pt-5 pb-1.5 px-3">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+              Operations
             </span>
           </div>
           {scheduleItems.map(renderNavLink)}
@@ -315,44 +299,89 @@ export default function AdminLayout() {
 
         <div className="flex-1" />
 
-        {/* Footer: User info, Open student app, Log out */}
-        <div className="p-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
-          <div className="flex items-center gap-2.5 px-2 py-1.5">
-            <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold text-xs flex items-center justify-center shrink-0">
+        {/* Footer */}
+        <div className="p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 space-y-1.5">
+          <div className="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/60 dark:border-zinc-800/70">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
               {userInitial}
             </div>
-            <div className="min-w-0">
-              <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-semibold text-zinc-950 dark:text-zinc-50 truncate leading-tight">
                 {user?.name || "Admin User"}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
+              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
                 {roleLabel}
               </div>
             </div>
           </div>
 
-          <Link
-            to="/enrolled"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center justify-between px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/60 rounded-xl transition-colors"
-          >
-            <span>Open student app</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          </Link>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl transition-colors cursor-pointer"
-          >
-            <LogOut className="w-4 h-4 shrink-0" />
-            <span>Log out</span>
-          </button>
+          <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            <Link
+              to="/enrolled"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 rounded-lg transition-colors"
+            >
+              <span>Student</span>
+              <ExternalLink className="w-3 h-3 text-zinc-400" />
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/35 rounded-lg transition-colors cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log out</span>
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content Column with Sticky Glass Topbar */}
       <div className="flex-1 min-w-0 min-h-screen flex flex-col">
+        <header className="sticky top-0 z-20 h-14 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 border-b border-zinc-200/70 dark:border-zinc-800/80 bg-[#FAFAFA]/80 dark:bg-[#09090B]/80 backdrop-blur-xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              className="md:hidden p-2 -ml-2 rounded-lg text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]" />
+              <span className="font-medium text-zinc-700 dark:text-zinc-300 truncate">
+                Unisole Command Center
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCmdOpen(true)}
+              className="hidden sm:inline-flex items-center gap-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] px-3 py-1.5 text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5" />
+              <span>Search commands</span>
+              <kbd className="rounded bg-zinc-100 dark:bg-zinc-800 px-1.5 py-0.5 text-[10px] font-mono text-zinc-500">
+                ⌘K
+              </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="p-2 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] text-zinc-500 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors cursor-pointer"
+              title="Toggle theme"
+              aria-label="Toggle theme"
+            >
+              {theme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </header>
+
         <main className="flex-1">
           <ChunkErrorBoundary>
             <Suspense fallback={<PageSkeletonFallback />}>

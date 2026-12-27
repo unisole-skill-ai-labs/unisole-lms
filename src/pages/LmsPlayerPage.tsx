@@ -1131,27 +1131,30 @@ export default function LmsPlayerPage() {
   // -------------------------------------------------------------
   if (currentView === "overview") {
     return (
-      <div className="min-h-[calc(100vh-4rem)] bg-white dark:bg-[#070A11] flex flex-col justify-between pb-24 sm:pb-16">
-        {/* Cosmic Midnight Navy Banner Header (A1) - Fixed Layout Height with Transform/Opacity Visual Collapse */}
+      <div className="min-h-[calc(100vh-4rem)] bg-[#FAFAFA] dark:bg-[#09090B] flex flex-col justify-between pb-24 sm:pb-16">
+        {/* Editorial Obsidian Zinc + Indigo Header */}
         <div
           data-testid="course-sticky-header"
           style={{ top: "calc(var(--nav-h, 4rem) + env(safe-area-inset-top, 0px))" }}
-          className="bg-gradient-to-br from-[#070A11] via-[#0B1120] to-[#0D1D38] border-b border-sky-500/20 text-white sticky z-30 shadow-md backdrop-blur-md h-[104px] sm:h-[112px] flex flex-col justify-center overflow-hidden"
+          className="relative bg-[#09090B] border-b border-zinc-800 text-white sticky z-30 h-[108px] sm:h-[116px] flex flex-col justify-center overflow-hidden"
         >
-          <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 sm:px-6 w-full space-y-2">
-            {/* Top Navigation Row */}
+          <div
+            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full opacity-35 blur-3xl"
+            style={{ background: "radial-gradient(circle, #6366f1 0%, transparent 70%)" }}
+          />
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 w-full space-y-2">
             <div className="flex items-center justify-between gap-3 h-8">
               <button
                 onClick={() => navigate("/enrolled")}
                 aria-label="Back to my courses"
-                className="inline-flex items-center gap-1.5 p-1.5 -ml-1.5 rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 text-xs font-semibold min-h-[44px] min-w-[44px]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-2 rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0 text-xs font-medium min-h-[38px]"
               >
-                <ArrowLeft className="w-5 h-5 stroke-[2.2]" />
-                <span className="hidden sm:inline">Back to my courses</span>
+                <ArrowLeft className="w-4 h-4 stroke-[2]" />
+                <span className="hidden sm:inline">Back to Courses</span>
               </button>
               <div className="flex-1 min-w-0">
                 <h2
-                  className={`text-xs sm:text-sm font-bold text-white truncate transition-all duration-200 ${
+                  className={`font-display text-xs sm:text-sm font-semibold text-white truncate transition-all duration-200 ${
                     isHeaderScrolled
                       ? "opacity-100 translate-y-0"
                       : "opacity-0 -translate-y-1 pointer-events-none"
@@ -1161,17 +1164,12 @@ export default function LmsPlayerPage() {
                 </h2>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={() => navigate("/")}
-                  aria-label="Search curriculum"
-                  className="p-1.5 -mr-1.5 rounded-full text-white/90 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  <Search className="w-4.5 h-4.5" />
-                </button>
+                <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 ring-1 ring-indigo-400/30 text-[11px] font-semibold tabular-nums font-mono">
+                  {courseFlow.progressPercent}% Complete
+                </span>
               </div>
             </div>
 
-            {/* Title & Stats Row (visually collapses via transform/opacity without changing layout height) */}
             <div className="relative h-6">
               <div
                 className={`absolute inset-0 flex items-center justify-between gap-3 transition-all duration-200 ${
@@ -1180,49 +1178,45 @@ export default function LmsPlayerPage() {
                     : "opacity-100 translate-y-0"
                 }`}
               >
-                <h1 className="text-sm sm:text-base font-bold tracking-tight text-white truncate">
+                <h1 className="font-display text-base sm:text-lg font-bold tracking-tight text-white truncate">
                   {courseTitle}
                 </h1>
-                <p className="text-[11px] text-sky-200/90 font-medium shrink-0 font-mono">
+                <p className="text-[11px] text-zinc-400 font-medium shrink-0 font-mono">
                   {statsSummary}
                 </p>
               </div>
             </div>
 
-            {/* Progress Bar with Percentage placed directly next to the bar (A1) */}
             <div className="flex items-center gap-2.5 h-4">
-              <span className="text-xs font-bold text-sky-400 font-mono shrink-0">
-                {courseFlow.progressPercent}%
-              </span>
-              <div className="flex-1 h-2 bg-slate-800/90 rounded-full overflow-hidden border border-slate-700/50">
+              <div className="flex-1 h-1.5 bg-zinc-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-sky-400 to-blue-500 rounded-full transition-all duration-500 shadow-sm shadow-sky-400/50"
+                  className="h-full bg-gradient-to-r from-indigo-500 to-violet-400 rounded-full transition-all duration-500"
                   style={{ width: `${courseFlow.progressPercent}%` }}
                 />
               </div>
-              <span className="text-[11px] font-semibold text-slate-300 shrink-0 font-mono">
-                {courseFlow.completedActivities} of {courseFlow.totalActivities}
+              <span className="text-[11px] font-medium text-zinc-400 shrink-0 font-mono tabular-nums">
+                {courseFlow.completedActivities} / {courseFlow.totalActivities}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Course Curriculum Weeks List (A2 & A3) */}
-        <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 sm:px-6 py-6 w-full flex-1">
+        {/* Course Modules List */}
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 w-full flex-1">
             {courseFlow.weekStats.length === 0 ? (
-              <div className="bg-white dark:bg-[#0B1120] rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-                <BookOpen className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto stroke-[1.5]" />
+              <div className="bg-white dark:bg-[#111113] rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center space-y-3">
+                <BookOpen className="w-10 h-10 text-zinc-400 mx-auto stroke-[1.5]" />
                 <div className="space-y-1">
-                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                  <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                     Curriculum Under Preparation
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                    Lessons and assessments for this course will appear here once published by the instructor in the Course Studio.
+                  <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm mx-auto">
+                    Lessons and assessments for this course will appear here once published.
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="space-y-3.5">
+              <div className="space-y-3">
                 {courseFlow.weekStats.map((ws) => {
                   const isCurrentWeek = ws.module.id === courseFlow.currentWeek?.id;
                   const isLocked = ws.isLocked;
@@ -1240,37 +1234,30 @@ export default function LmsPlayerPage() {
                           }
                         }
                       }}
-                      className={`rounded-2xl border p-4 sm:p-5 transition-all duration-150 overflow-hidden shadow-2xs ${
+                      className={`group rounded-2xl border p-5 transition-all duration-150 ${
                         isLocked
-                          ? "bg-slate-100/60 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-70 cursor-not-allowed"
+                          ? "bg-zinc-100/60 dark:bg-zinc-900/40 border-zinc-200 dark:border-zinc-800 opacity-70 cursor-not-allowed"
                           : isCurrentWeek
-                          ? "border-sky-500 dark:border-sky-500 ring-2 ring-sky-500/20 bg-white dark:bg-[#0B1120] hover:border-sky-400 cursor-pointer"
+                          ? "border-indigo-300 dark:border-indigo-500/40 ring-1 ring-indigo-500/15 bg-white dark:bg-[#111113] hover:border-indigo-400 dark:hover:border-indigo-400/60 hover:shadow-lg hover:shadow-zinc-950/[0.04] cursor-pointer"
                           : ws.isCompleted
-                          ? "border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-[#070D18]/70 hover:border-slate-300 dark:hover:border-slate-700 cursor-pointer"
-                          : "border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] hover:border-sky-400 dark:hover:border-sky-500/60 cursor-pointer"
+                          ? "border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#0E0E11] hover:border-zinc-300 dark:hover:border-zinc-700 cursor-pointer"
+                          : "border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#111113] hover:border-indigo-300 dark:hover:border-indigo-500/40 cursor-pointer"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-4">
-                        <div className="min-w-0 flex-1 space-y-2">
-                          {/* Title and Badges */}
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <h3
-                              className={`text-sm sm:text-base font-bold truncate ${
-                                isCurrentWeek
-                                  ? "text-sky-600 dark:text-sky-400 font-extrabold"
-                                  : "text-slate-900 dark:text-slate-100"
-                              }`}
-                            >
+                        <div className="min-w-0 flex-1 space-y-2.5">
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <h3 className="font-display text-base font-bold text-zinc-950 dark:text-zinc-50 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors truncate">
                               {ws.formattedTitle}
                             </h3>
 
                             {ws.isCompleted ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
+                                <CheckCircle2 className="w-3 h-3" />
                                 <span>Completed</span>
                               </span>
                             ) : isLocked ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/20">
                                 <Lock className="w-2.5 h-2.5" />
                                 <span>
                                   Locked
@@ -1280,37 +1267,35 @@ export default function LmsPlayerPage() {
                                 </span>
                               </span>
                             ) : ws.isInProgress ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20">
                                 In progress
                               </span>
                             ) : isCurrentWeek ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-500/10 dark:text-indigo-300 dark:border-indigo-500/20">
                                 Up next
                               </span>
                             ) : null}
                           </div>
 
-                          {/* Progress bar and count */}
                           {!isLocked && ws.totalActivities > 0 && (
                             <div className="flex items-center gap-3">
-                              <div className="w-24 sm:w-32 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                              <div className="w-32 sm:w-44 h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
                                 <div
-                                  className="h-full bg-sky-500 rounded-full transition-all"
+                                  className="h-full bg-gradient-to-r from-indigo-600 to-violet-500 rounded-full transition-all"
                                   style={{ width: `${ws.progressPercent}%` }}
                                 />
                               </div>
-                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 font-mono">
-                                {ws.completedActivities}/{ws.totalActivities} activities done ({ws.progressPercent}%)
+                              <span className="text-xs font-medium text-zinc-500 dark:text-zinc-400 tabular-nums font-mono">
+                                {ws.completedActivities}/{ws.totalActivities} done ({ws.progressPercent}%)
                               </span>
                             </div>
                           )}
 
-                          {/* Meta Line */}
-                          <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
                             <span>{ws.metaSummary}</span>
                             {ws.liveSession && (
                               <>
-                                <span className="text-slate-300 dark:text-slate-600"> • </span>
+                                <span className="text-zinc-300 dark:text-zinc-600"> • </span>
                                 <span className="text-indigo-600 dark:text-indigo-400 font-medium">
                                   Live: {ws.liveSession.liveBadgeText}
                                 </span>
@@ -1319,15 +1304,14 @@ export default function LmsPlayerPage() {
                           </p>
                         </div>
 
-                        {/* Right: Lock icon or Chevron */}
                         <div className="shrink-0 flex items-center">
                           {isLocked ? (
-                            <div className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400">
+                            <div className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400">
                               <Lock className="w-4 h-4" />
                             </div>
                           ) : (
-                            <div className="p-2 rounded-xl text-slate-400 group-hover:text-sky-500 transition-colors">
-                              <ChevronRight className="w-5 h-5 transition-transform" />
+                            <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-500 group-hover:bg-indigo-600 group-hover:text-white flex items-center justify-center transition-colors">
+                              <ChevronRight className="w-4 h-4" />
                             </div>
                           )}
                         </div>

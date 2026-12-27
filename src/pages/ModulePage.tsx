@@ -342,30 +342,30 @@ export default function ModulePage() {
 
             {/* Desktop Full Breadcrumbs Navigation */}
             <nav aria-label="Breadcrumb" className="hidden sm:flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 min-w-0">
-              <Link to="/enrolled" className="hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors shrink-0">
+              <Link to="/enrolled" className="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium transition-colors shrink-0">
                 Courses
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
               <Link
                 to={`/learn/${pathwayId}`}
-                className="hover:text-blue-600 dark:hover:text-blue-400 font-medium truncate max-w-xs transition-colors"
+                className="hover:text-indigo-600 dark:hover:text-indigo-400 font-medium truncate max-w-xs transition-colors"
               >
                 {courseTitle}
               </Link>
               <ChevronRight className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-              <span className="font-bold text-zinc-900 dark:text-zinc-100 truncate">{cleanModuleTitle}</span>
+              <span className="font-semibold text-zinc-950 dark:text-zinc-100 truncate">{cleanModuleTitle}</span>
             </nav>
           </div>
 
           {/* Right: Quick Progress Indicator (Compact on Mobile) */}
           {!currentModule.isLocked && totalLessons > 0 && (
-            <div className="shrink-0 flex items-center gap-2 bg-zinc-50 dark:bg-zinc-900/60 px-2.5 py-1 rounded-xl border border-zinc-200/80 dark:border-zinc-800">
-              <span className="text-xs font-bold font-mono text-zinc-700 dark:text-zinc-300">
+            <div className="shrink-0 flex items-center gap-2 bg-zinc-50 dark:bg-zinc-900/60 px-2.5 py-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800">
+              <span className="text-xs font-semibold font-mono tabular-nums text-zinc-700 dark:text-zinc-300">
                 {completedCount}/{totalLessons}
               </span>
               <div className="w-12 sm:w-16 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-blue-600 rounded-full transition-all duration-300"
+                  className="h-full bg-gradient-to-r from-indigo-600 to-violet-500 rounded-full transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
@@ -555,13 +555,13 @@ export default function ModulePage() {
                         navigate(playerUrl);
                       }}
                       className={`group flex items-center justify-between gap-3 ${
-                        isChild ? "p-2.5 sm:p-3 rounded-xl" : "p-3 sm:p-4 rounded-2xl"
-                      } border transition-all duration-150 ${
+                        isChild ? "px-3 py-2.5 rounded-lg" : "px-3.5 py-3 rounded-xl"
+                      } transition-colors duration-150 ${
                         isLocked
-                          ? "bg-zinc-100/50 dark:bg-zinc-900/30 border-zinc-200/60 dark:border-zinc-800/40 opacity-70 cursor-not-allowed"
+                          ? "bg-zinc-100/50 dark:bg-zinc-900/30 opacity-65 cursor-not-allowed"
                           : isCompleted
-                          ? "bg-zinc-50/80 dark:bg-[#070D18]/60 border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 shadow-2xs cursor-pointer"
-                          : "bg-white dark:bg-[#0B1120] border-zinc-200/80 dark:border-zinc-800 hover:border-blue-500/50 dark:hover:border-blue-500/50 shadow-2xs cursor-pointer active:scale-[0.99]"
+                          ? "hover:bg-zinc-100/70 dark:hover:bg-zinc-800/40 cursor-pointer"
+                          : "hover:bg-indigo-50/60 dark:hover:bg-indigo-500/10 cursor-pointer"
                       }`}
                     >
                       {/* Left: Status Icon + Title + Meta */}
@@ -647,7 +647,7 @@ export default function ModulePage() {
                                 {toggleHints[lesson.id]}
                               </span>
                             )}
-                            {!isLocked && (lesson as any).deadlineAt && (
+                            {!isLocked && !isCompleted && (lesson as any).deadlineAt && (
                               <DeadlineTimer deadlineAt={(lesson as any).deadlineAt} />
                             )}
                           </div>
@@ -727,7 +727,7 @@ export default function ModulePage() {
                   return (
                     <div
                       key={parentId}
-                      className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white/60 dark:bg-[#0B1120]/60 p-2 sm:p-2.5 space-y-1"
+                      className="rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#111113] p-1.5 space-y-0.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
                     >
                       {renderActivityCard(
                         grp.parent,
@@ -740,11 +740,11 @@ export default function ModulePage() {
                       {grp.items.length > 0 && (
                         <div
                           className={`grid transition-all duration-200 ease-out ${
-                            isExpanded ? "grid-rows-[1fr] opacity-100 pt-1.5" : "grid-rows-[0fr] opacity-0"
+                            isExpanded ? "grid-rows-[1fr] opacity-100 pt-1" : "grid-rows-[0fr] opacity-0"
                           }`}
                         >
                           <div className="overflow-hidden">
-                            <div className="ml-4 sm:ml-6 pl-3 border-l-2 border-blue-200 dark:border-blue-800/70 space-y-1.5 pb-1">
+                            <div className="ml-5 sm:ml-7 pl-3 border-l border-indigo-200 dark:border-indigo-500/30 space-y-0.5 pb-1">
                               {grp.items.map((child) => renderActivityCard(child, true))}
                             </div>
                           </div>

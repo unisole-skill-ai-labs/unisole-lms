@@ -339,12 +339,12 @@ export function getModuleStats(
   submissionsData: any[] = [],
   isCurrentWeekCandidate = false
 ): WeekStats {
-  const items = module.items || [];
-  const folderLessons = items.filter((i) => getActivityType(i) === "folder");
-  const flowLessons = items.filter((i) => getActivityType(i) !== "folder");
+  const items = module.items || (module as any).lessons || [];
+  const folderLessons = items.filter((i: any) => getActivityType(i) === "folder");
+  const flowLessons = items.filter((i: any) => getActivityType(i) !== "folder");
 
   const totalActivities = flowLessons.length;
-  const completedActivities = flowLessons.filter((i) =>
+  const completedActivities = flowLessons.filter((i: any) =>
     completedLessonIds.includes(i.id)
   ).length;
 
@@ -469,14 +469,14 @@ export function getCourseFlowStats(
   let foundCurrentWeekIndex = -1;
   for (let idx = 0; idx < modules.length; idx++) {
     const mod = modules[idx];
-    const flowItems = (mod.items || []).filter((i) => getActivityType(i) !== "folder");
-    const coreItems = flowItems.filter((i) => {
+    const flowItems = (mod.items || (mod as any).lessons || []).filter((i: any) => getActivityType(i) !== "folder");
+    const coreItems = flowItems.filter((i: any) => {
       const act = getActivityType(i);
       return act !== "live";
     });
     const isModDone =
-      (coreItems.length > 0 && coreItems.every((i) => completedLessonIds.includes(i.id))) ||
-      (flowItems.length > 0 && flowItems.every((i) => completedLessonIds.includes(i.id)));
+      (coreItems.length > 0 && coreItems.every((i: any) => completedLessonIds.includes(i.id))) ||
+      (flowItems.length > 0 && flowItems.every((i: any) => completedLessonIds.includes(i.id)));
     if (!isModDone && foundCurrentWeekIndex === -1) {
       foundCurrentWeekIndex = idx;
       break;
