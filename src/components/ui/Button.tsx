@@ -25,34 +25,34 @@ export default function Button({
   ...props
 }: ButtonProps) {
   const baseStyles =
-    "inline-flex items-center justify-center font-semibold rounded-xl transition-colors duration-200 ease-out focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none";
+    "inline-flex items-center justify-center font-medium rounded-lg transition-colors duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-[#09090B] disabled:opacity-50 disabled:pointer-events-none cursor-pointer";
 
   const sizeStyles = {
-    sm: "px-3 py-1.5 text-xs gap-1.5 min-h-[36px]",
-    md: "px-4.5 py-2.5 text-sm gap-2 min-h-[42px]",
-    lg: "px-6 py-3 text-base gap-2.5 min-h-[48px]",
-    icon: "p-2.5 min-h-[40px] min-w-[40px] rounded-xl",
+    sm: "px-3 py-1.5 text-xs gap-1.5 min-h-[34px]",
+    md: "px-4 py-2 text-sm gap-2 min-h-[38px]",
+    lg: "px-5 py-2.5 text-sm gap-2 min-h-[44px]",
+    icon: "p-2 min-h-[36px] min-w-[36px] rounded-lg",
   };
 
   const variantStyles = {
     primary:
-      "bg-blue-600 hover:bg-blue-700 text-white shadow-sm shadow-blue-100 dark:shadow-none focus:ring-blue-500",
+      "bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm shadow-indigo-500/15 dark:bg-indigo-500 dark:hover:bg-indigo-400 dark:text-white dark:shadow-none",
     brand:
-      "bg-gradient-to-r from-blue-600 to-sky-500 hover:from-blue-700 hover:to-sky-600 text-white shadow-lg shadow-blue-500/10 dark:shadow-none focus:ring-blue-500",
+      "bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white shadow-sm shadow-indigo-500/20 dark:shadow-none",
     secondary:
-      "bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-200/50 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-100 dark:border-slate-700/50 focus:ring-slate-400",
+      "bg-zinc-100 hover:bg-zinc-200/80 text-zinc-900 border border-zinc-200/70 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-100 dark:border-zinc-700/70",
     outline:
-      "border border-slate-200 hover:border-slate-300 bg-transparent text-slate-700 hover:text-slate-900 dark:border-slate-700 dark:hover:border-slate-600 dark:text-slate-300 dark:hover:text-white focus:ring-slate-400",
+      "border border-zinc-200 hover:bg-zinc-50 hover:border-zinc-300 bg-white text-zinc-700 hover:text-zinc-950 dark:bg-transparent dark:border-zinc-800 dark:hover:bg-zinc-900 dark:hover:border-zinc-700 dark:text-zinc-300 dark:hover:text-zinc-50",
     ghost:
-      "bg-transparent hover:bg-slate-100 text-slate-600 hover:text-slate-900 dark:hover:bg-slate-800/60 dark:text-slate-400 dark:hover:text-white focus:ring-slate-300",
+      "bg-transparent hover:bg-zinc-100 text-zinc-600 hover:text-zinc-950 dark:hover:bg-zinc-800/70 dark:text-zinc-400 dark:hover:text-zinc-50",
     glass:
-      "border border-white/20 bg-white/10 hover:bg-white/20 text-white backdrop-blur-md focus:ring-white/40 shadow-sm",
+      "border border-white/20 bg-white/10 hover:bg-white/20 text-white backdrop-blur-md shadow-sm",
     white:
-      "bg-white hover:bg-slate-50 text-slate-900 font-bold border border-slate-200 shadow-sm focus:ring-slate-300",
+      "bg-white hover:bg-zinc-50 text-zinc-950 font-semibold border border-zinc-200 shadow-sm",
     danger:
-      "bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus:ring-rose-500",
+      "bg-red-600 hover:bg-red-700 text-white shadow-sm focus-visible:ring-red-500",
     success:
-      "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm focus:ring-emerald-500",
+      "bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm focus-visible:ring-emerald-500",
   };
 
   return (

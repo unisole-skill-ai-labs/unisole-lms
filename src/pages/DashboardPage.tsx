@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useEffect, useRef, startTransition } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { motion } from "framer-motion";
 import { prefetchByPath } from "../utils/routePrefetch";
+import { ProgressRing } from "../components/ui/Sparkline";
 import {
   Play,
   ArrowRight,
@@ -427,319 +429,375 @@ export default function DashboardPage() {
   };
 
   const isInitialLoading = isPathwaysLoading || isContentLoading || isProgressLoading;
+  const totalWeeks = courseFlow.weekStats.length;
+  const completedWeeks = courseFlow.weekStats.filter((ws) => ws.isCompleted).length;
 
   return (
     <div
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="min-h-[calc(100vh-4rem)] bg-slate-50/70 dark:bg-[#0B0D13] py-4 sm:py-6 transition-colors pb-24 sm:pb-12"
+      className="min-h-[calc(100vh-4rem)] bg-[#FAFAFA] dark:bg-[#09090B] py-6 sm:py-8 transition-colors pb-24 sm:pb-14"
     >
-      <div className="max-w-xl md:max-w-3xl mx-auto px-4 sm:px-6 space-y-4 sm:space-y-5">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         {/* Mobile Pull-to-Refresh Feedback Indicator */}
         {isPullRefreshing && (
-          <div className="flex items-center justify-center gap-2 py-2 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50/80 dark:bg-blue-950/40 rounded-xl animate-pulse">
+          <div className="flex items-center justify-center gap-2 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 rounded-xl animate-pulse">
             <RefreshCw className="w-3.5 h-3.5 animate-spin" />
             <span>Refreshing curriculum...</span>
           </div>
         )}
 
-        {/* ─── Greeting (Real first name "Hi, {username}", fallback to "Hi there") ─── */}
-        <div className="flex items-center justify-between pt-1">
-          {isUserLoading ? (
-            <div className="h-8 w-44 bg-zinc-200 dark:bg-zinc-800 rounded-lg animate-pulse" />
-          ) : (
-            <h1 className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
-              {firstName ? `Hi, ${firstName}` : "Hi there"}
-            </h1>
+        {/* ─── Executive Greeting Header ─── */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+        >
+          <div className="space-y-1">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-indigo-500 animate-pulse" />
+              {programTitle}
+            </span>
+            {isUserLoading ? (
+              <div className="h-9 w-52 bg-zinc-200 dark:bg-zinc-800 rounded-xl animate-pulse" />
+            ) : (
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-zinc-950 dark:text-zinc-50 tracking-[-0.025em]">
+                {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+              </h1>
+            )}
+          </div>
+
+          {/* Program Switcher (Rendered only if student has > 1 enrolled program) */}
+          {enrolledCourses.length > 1 && (
+            <div className="relative sm:w-72">
+              <button
+                type="button"
+                onClick={() => setProgramDropdownOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors cursor-pointer text-left"
+              >
+                <div className="flex items-center gap-2.5 min-w-0 pr-2">
+                  <BookOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block leading-tight">
+                      Program
+                    </span>
+                    <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50 truncate block">
+                      {programTitle}
+                    </span>
+                  </div>
+                </div>
+                <ChevronDown
+                  className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${
+                    programDropdownOpen ? "rotate-180 text-indigo-600" : ""
+                  }`}
+                />
+              </button>
+
+              {programDropdownOpen && (
+                <div className="absolute top-full left-0 right-0 mt-1.5 p-1.5 bg-white dark:bg-[#111113] rounded-xl shadow-xl border border-zinc-200 dark:border-zinc-800 z-30 space-y-0.5">
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Switch Program
+                  </div>
+                  {enrolledCourses.map((c: any) => {
+                    const id = c.id || c.slug;
+                    const title = c.title || c.name;
+                    const isSelected = id === currentProgramId;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedProgramId(id);
+                          setProgramDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${
+                          isSelected
+                            ? "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 font-semibold"
+                            : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                        }`}
+                      >
+                        <span className="truncate">{title}</span>
+                        {isSelected && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           )}
+        </motion.div>
 
-          {/* Desktop-only Refresh button removed */}
-        </div>
-
-        {/* ─── Program Switcher (Rendered only if student has > 1 enrolled program) ─── */}
-        {enrolledCourses.length > 1 && (
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setProgramDropdownOpen((prev) => !prev)}
-              className="w-full flex items-center justify-between min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 shadow-2xs hover:border-zinc-300 dark:hover:border-zinc-700 transition-all cursor-pointer text-left"
+        {/* ─── Bento Row 1: Dark Hero Spotlight (2 cols) + Quick Stats Stack (1 col) ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {isInitialLoading ? (
+            <div className="lg:col-span-2 bg-zinc-900 rounded-2xl p-6 sm:p-8 border border-zinc-800 animate-pulse space-y-4 min-h-[220px]">
+              <div className="h-3.5 bg-zinc-800 rounded w-1/4" />
+              <div className="h-7 bg-zinc-800 rounded w-2/3" />
+              <div className="h-4 bg-zinc-800/60 rounded w-1/2" />
+              <div className="h-11 bg-zinc-800 rounded-xl w-44 mt-4" />
+            </div>
+          ) : isContentError && enrolledCourses.length === 0 ? (
+            <div className="lg:col-span-2 bg-white dark:bg-[#111113] rounded-2xl p-8 border border-zinc-200 dark:border-zinc-800 text-center space-y-3">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                Unable to load course content.
+              </p>
+              <button
+                type="button"
+                onClick={handleRefresh}
+                className="min-h-[40px] px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : (
+            <motion.div
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.05, ease: [0.16, 1, 0.3, 1] }}
+              className="lg:col-span-2 relative overflow-hidden rounded-2xl bg-[#09090B] text-white border border-zinc-800 p-6 sm:p-8 flex flex-col justify-between gap-6 shadow-xl shadow-zinc-950/10"
             >
-              <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                <BookOpen className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
-                <div className="min-w-0">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 block leading-tight">
-                    Current Program
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate block mt-0.5">
-                    {programTitle}
-                  </span>
+              {/* Ambient Mesh Glow */}
+              <div
+                className="pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full opacity-35 blur-[80px]"
+                style={{ background: "radial-gradient(circle, #6366f1 0%, transparent 70%)" }}
+              />
+              <div
+                className="pointer-events-none absolute -bottom-24 -left-16 h-56 w-56 rounded-full opacity-25 blur-[80px]"
+                style={{ background: "radial-gradient(circle, #8b5cf6 0%, transparent 70%)" }}
+              />
+
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div className="space-y-2.5 min-w-0">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-medium text-indigo-200 ring-1 ring-white/15 backdrop-blur-sm">
+                    <span>
+                      {isTargetWeekLocked && targetWeek?.module?.unlockAt
+                        ? `Unlocks ${formatIstDisplay(targetWeek.module.unlockAt)}`
+                        : formatWeekDurationLabel(
+                            targetWeekNum,
+                            pathwayContent?.courses?.[0] || pathwayContent?.pathway
+                          )}
+                    </span>
+                  </div>
+
+                  <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-white leading-tight">
+                    {targetWeekTitle}
+                  </h2>
+
+                  {isTargetWeekLocked ? (
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-amber-300">
+                      <Lock className="w-3.5 h-3.5" />
+                      <span>Unlocks on {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
+                    </div>
+                  ) : recentActivityLabel ? (
+                    <p className="text-xs sm:text-sm text-zinc-400 truncate max-w-md">
+                      {recentActivityLabel}
+                    </p>
+                  ) : (
+                    <p className="text-xs sm:text-sm text-zinc-400">
+                      Pick up right where you left off and keep your momentum going.
+                    </p>
+                  )}
+                </div>
+
+                <div className="hidden sm:block shrink-0">
+                  <ProgressRing value={targetWeekProgressPercent} size={108} strokeWidth={8} label="done" />
                 </div>
               </div>
-              <ChevronDown
-                className={`w-4 h-4 text-zinc-400 shrink-0 transition-transform ${
-                  programDropdownOpen ? "rotate-180 text-blue-600" : ""
-                }`}
-              />
-            </button>
 
-            {programDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 p-1.5 bg-white dark:bg-[#121622] rounded-2xl shadow-xl border border-zinc-200 dark:border-zinc-800 z-30 space-y-0.5 ">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  Select Program
-                </div>
-                {enrolledCourses.map((c: any) => {
-                  const id = c.id || c.slug;
-                  const title = c.title || c.name;
-                  const isSelected = id === currentProgramId;
+              {/* Action Buttons */}
+              <div className="relative z-10 flex flex-wrap items-center gap-3">
+                {!hasAnyModules ? (
+                  <button
+                    type="button"
+                    onClick={() => startTransition(() => navigate(`/learn/${currentProgramId}`))}
+                    className="min-h-[42px] px-5 rounded-xl bg-white text-zinc-950 hover:bg-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <span>Content coming soon</span>
+                  </button>
+                ) : isTargetWeekLocked ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="min-h-[42px] px-5 rounded-xl bg-white/10 text-zinc-400 text-xs sm:text-sm font-semibold inline-flex items-center gap-2 cursor-not-allowed border border-white/10"
+                  >
+                    <Lock className="w-4 h-4" />
+                    <span>Locked until {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onMouseEnter={() => prefetchByPath(targetModuleUrl)}
+                    onTouchStart={() => prefetchByPath(targetModuleUrl)}
+                    onFocus={() => prefetchByPath(targetModuleUrl)}
+                    onClick={() => startTransition(() => navigate(targetModuleUrl))}
+                    className="min-h-[42px] px-5 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-2 shadow-lg shadow-indigo-500/30 transition-all cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    <span>
+                      {!hasModuleHistory && targetWeekNum === 1 && targetWeekProgressPercent === 0
+                        ? "Start Learning"
+                        : "Continue Learning"}
+                    </span>
+                  </button>
+                )}
+
+                {canResumeLesson && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      startTransition(() =>
+                        navigate(`/learn/${currentProgramId}?module=${resumeWeek?.id || ""}&lesson=${resumeCandidate.id}`)
+                      )
+                    }
+                    className="min-h-[42px] px-4 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 ring-1 ring-white/15 text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer max-w-full"
+                  >
+                    <span className="truncate">Resume: {cleanLessonTitle(resumeCandidate.title)}</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          )}
+
+          {/* Right Bento Metric Stack */}
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
+            className="grid grid-cols-2 lg:grid-cols-1 gap-4"
+          >
+            <div className="bg-white dark:bg-[#111113] border border-zinc-200/90 dark:border-zinc-800 rounded-2xl p-5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  Modules Completed
+                </p>
+                <p className="font-display text-3xl font-bold text-zinc-950 dark:text-zinc-50 tabular-nums mt-1">
+                  {completedWeeks}
+                  <span className="text-base font-medium text-zinc-400"> / {totalWeeks || "—"}</span>
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+            </div>
+
+            <Link
+              to="/activities"
+              className="group bg-white dark:bg-[#111113] border border-zinc-200/90 dark:border-zinc-800 hover:border-indigo-400/70 dark:hover:border-indigo-500/50 rounded-2xl p-5 flex items-center justify-between gap-3 transition-colors"
+            >
+              <div>
+                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                  Pending Activities
+                </p>
+                <p className="font-display text-3xl font-bold text-zinc-950 dark:text-zinc-50 tabular-nums mt-1">
+                  {totalPendingCount}
+                </p>
+              </div>
+              <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                <Clock className="w-5 h-5" />
+              </div>
+            </Link>
+          </motion.div>
+        </div>
+
+        {/* ─── Bento Row 2: Attendance Analytics + Pending Activities ─── */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <section className="rounded-2xl overflow-hidden">
+            <AttendanceChartsCard compact />
+          </section>
+
+          <section className="bg-white dark:bg-[#111113] rounded-2xl p-5 border border-zinc-200/90 dark:border-zinc-800 space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                  Pending Activities
+                </h2>
+                {totalPendingCount > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300">
+                    {totalPendingCount}
+                  </span>
+                )}
+              </div>
+              <Link
+                to="/activities"
+                className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1"
+              >
+                <span>View all</span>
+                <ChevronRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {isActivitiesLoading ? (
+              <div className="space-y-2.5">
+                {[1, 2, 3].map((i) => (
+                  <div
+                    key={i}
+                    className="h-16 bg-zinc-100 dark:bg-zinc-800/60 rounded-xl animate-pulse"
+                  />
+                ))}
+              </div>
+            ) : overdueActivities.length === 0 && upcomingActivities.length === 0 ? (
+              <div className="p-8 rounded-xl bg-zinc-50 dark:bg-zinc-900/50 border border-dashed border-zinc-200 dark:border-zinc-800 text-center space-y-1">
+                <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  All caught up!
+                </p>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  No pending quizzes or assignments right now.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {[...overdueActivities, ...upcomingActivities].slice(0, 5).map((act: any) => {
+                  const targetLink = `/learn/${act.pathwayId || currentProgramId}?lesson=${act.lessonId}`;
                   return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedProgramId(id);
-                        setProgramDropdownOpen(false);
-                      }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
-                          : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                      }`}
+                    <div
+                      key={act.id}
+                      onClick={() => navigate(targetLink)}
+                      className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-800/80 transition-colors cursor-pointer group"
                     >
-                      <span className="truncate">{title}</span>
-                      {isSelected && (
-                        <span className="text-[11px] font-bold text-blue-600">Active</span>
-                      )}
-                    </button>
+                      <div className="flex items-center gap-3 min-w-0 pr-2">
+                        <div
+                          className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                            act.type === "quiz"
+                              ? "bg-violet-100 dark:bg-violet-500/15 text-violet-600 dark:text-violet-400"
+                              : "bg-indigo-100 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400"
+                          }`}
+                        >
+                          {act.type === "quiz" ? (
+                            <FileQuestion className="w-4 h-4 stroke-[1.8]" />
+                          ) : (
+                            <FileText className="w-4 h-4 stroke-[1.8]" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[10px] font-medium text-zinc-500 dark:text-zinc-400 truncate">
+                            {act.category || (act.type === "quiz" ? "Quiz" : "Assignment")} · {act.moduleTitle || "Course"}
+                          </div>
+                          <h3 className="text-xs sm:text-sm font-semibold text-zinc-950 dark:text-zinc-50 truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                            {cleanLessonTitle(act.title)}
+                          </h3>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          navigate(targetLink);
+                        }}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-50 dark:hover:bg-zinc-200 text-white dark:text-zinc-950 transition-colors shrink-0 cursor-pointer"
+                      >
+                        Open
+                      </button>
+                    </div>
                   );
                 })}
               </div>
             )}
-          </div>
-        )}
-
-        {/* ─── B2. Unified Resume Card (Merged with Progress Bar) ─── */}
-        {isInitialLoading ? (
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl p-5 border border-zinc-200/80 dark:border-zinc-800 shadow-xs animate-pulse space-y-4">
-            <div className="h-3.5 bg-zinc-200 dark:bg-zinc-800 rounded w-1/4" />
-            <div className="h-5 bg-zinc-200 dark:bg-zinc-800 rounded w-3/4" />
-            <div className="h-4 bg-zinc-100 dark:bg-zinc-800/60 rounded w-1/2" />
-            <div className="h-2 bg-zinc-200 dark:bg-zinc-800 rounded-full w-full" />
-            <div className="h-11 bg-zinc-200 dark:bg-zinc-800 rounded-2xl w-full" />
-          </div>
-        ) : isContentError && enrolledCourses.length === 0 ? (
-          <div className="bg-white dark:bg-zinc-900 rounded-3xl p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-xs text-center space-y-3">
-            <p className="text-xs text-zinc-500 dark:text-zinc-400">
-              Unable to load course content.
-            </p>
-            <button
-              type="button"
-              onClick={handleRefresh}
-              className="min-h-[44px] px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
-            >
-              Retry
-            </button>
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-[#121622] rounded-3xl p-5 sm:p-6 border border-zinc-200/80 dark:border-zinc-800 shadow-xs space-y-4">
-            {/* Header: Program & Merged Progress Line (B2) */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider truncate">
-                  {programTitle}
-                </span>
-                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 shrink-0 font-mono">
-                  {isTargetWeekLocked && targetWeek?.module?.unlockAt
-                    ? `Locked · Unlocks on ${formatIstDisplay(targetWeek.module.unlockAt)}`
-                    : `${formatWeekDurationLabel(targetWeekNum, pathwayContent?.courses?.[0] || pathwayContent?.pathway)} · ${targetWeekProgressPercent}% complete`}
-                </span>
-              </div>
-              <h2 className="text-xs sm:text-sm font-semibold text-zinc-500 dark:text-zinc-400 truncate">
-                {targetWeekTitle}
-              </h2>
-              {isTargetWeekLocked ? (
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Unlocks on {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
-                </div>
-              ) : recentActivityLabel ? (
-                <h3 className="text-base sm:text-lg font-bold text-zinc-900 dark:text-zinc-100 truncate">
-                  {recentActivityLabel}
-                </h3>
-              ) : null}
-            </div>
-
-            {/* Thin Progress Bar (B2) */}
-            <div className="space-y-1.5">
-              <div className="w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-blue-600 rounded-full transition-all duration-300"
-                  style={{ width: `${targetWeekProgressPercent}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Primary Action Button: Target last-opened / first incomplete unlocked module */}
-            <div className="space-y-2">
-              {!hasAnyModules ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    startTransition(() => {
-                      navigate(`/learn/${currentProgramId}`);
-                    });
-                  }}
-                  className="w-full min-h-[44px] py-3 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>Content coming soon</span>
-                </button>
-              ) : isTargetWeekLocked ? (
-                <button
-                  type="button"
-                  disabled
-                  className="w-full min-h-[44px] py-3 px-5 rounded-2xl bg-zinc-100 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-500 text-sm font-bold flex items-center justify-center gap-2 cursor-not-allowed border border-zinc-200 dark:border-zinc-700"
-                >
-                  <Lock className="w-4 h-4" />
-                  <span>{targetWeekTitle}: Unlocks on {formatIstDisplay(targetWeek?.module?.unlockAt)}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onMouseEnter={() => prefetchByPath(targetModuleUrl)}
-                  onTouchStart={() => prefetchByPath(targetModuleUrl)}
-                  onFocus={() => prefetchByPath(targetModuleUrl)}
-                  onClick={() => {
-                    startTransition(() => {
-                      navigate(targetModuleUrl);
-                    });
-                  }}
-                  className="w-full min-h-[44px] py-3 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>
-                    {!hasModuleHistory && targetWeekNum === 1 && targetWeekProgressPercent === 0
-                      ? "Start Learning"
-                      : `Continue: ${targetWeekTitle}`}
-                  </span>
-                  <Play className="w-4 h-4 fill-current" />
-                </button>
-              )}
-
-              {/* Explicit Resume last lesson button */}
-              {canResumeLesson && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    startTransition(() => {
-                      navigate(
-                        `/learn/${currentProgramId}?module=${resumeWeek?.id || ""}&lesson=${resumeCandidate.id}`
-                      );
-                    });
-                  }}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                >
-                  <span>Resume last lesson: {cleanLessonTitle(resumeCandidate.title)}</span>
-                  <Play className="w-3.5 h-3.5 fill-current text-blue-600 dark:text-blue-400" />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ─── Live Class Attendance Analytics (in place of Today / Upcoming) ─── */}
-        <section>
-          <AttendanceChartsCard compact />
-        </section>
-
-        {/* ─── Pending Activities (Simple, calm list) ─── */}
-        <section className="bg-white dark:bg-[#121622] rounded-3xl p-4 sm:p-5 border border-zinc-200/80 dark:border-zinc-800 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 uppercase tracking-wider">
-                Pending Activities
-              </h2>
-              {totalPendingCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400">
-                  {totalPendingCount}
-                </span>
-              )}
-            </div>
-            <Link
-              to="/activities"
-              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-1"
-            >
-              <span>View all</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          {isActivitiesLoading ? (
-            <div className="space-y-2.5">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-16 bg-zinc-100 dark:bg-zinc-800/60 rounded-2xl animate-pulse"
-                />
-              ))}
-            </div>
-          ) : overdueActivities.length === 0 && upcomingActivities.length === 0 ? (
-            <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/60 text-center space-y-1">
-              <p className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                All caught up!
-              </p>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                No pending quizzes or assignments.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {[...overdueActivities, ...upcomingActivities].slice(0, 5).map((act: any) => {
-                const targetLink = `/learn/${act.pathwayId || currentProgramId}?lesson=${act.lessonId}`;
-                return (
-                  <div
-                    key={act.id}
-                    onClick={() => navigate(targetLink)}
-                    className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-zinc-50/70 dark:bg-zinc-900/50 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 border border-zinc-200/60 dark:border-zinc-800/80 transition-colors cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0 pr-2">
-                      <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                          act.type === "quiz"
-                            ? "bg-purple-100 dark:bg-purple-950/70 text-purple-600 dark:text-purple-400"
-                            : "bg-blue-100 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400"
-                        }`}
-                      >
-                        {act.type === "quiz" ? (
-                          <FileQuestion className="w-4 h-4 stroke-[1.8]" />
-                        ) : (
-                          <FileText className="w-4 h-4 stroke-[1.8]" />
-                        )}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="text-[10px] font-semibold text-zinc-500 dark:text-zinc-400 truncate">
-                          {act.category || (act.type === "quiz" ? "Quiz" : "Assignment")} · {act.moduleTitle || "Course"}
-                        </div>
-                        <h3 className="text-xs sm:text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                          {cleanLessonTitle(act.title)}
-                        </h3>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(targetLink);
-                      }}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition-colors shrink-0 cursor-pointer"
-                    >
-                      Open
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );

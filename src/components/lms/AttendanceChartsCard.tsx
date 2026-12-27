@@ -120,12 +120,12 @@ export default function AttendanceChartsCard({
         </div>
       ) : (
         <>
-          {/* Visual Charts Row: Donut Ring + Bar Chart */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Visual Charts Row: Responsive Donut Ring + Bar Chart (zero clipping in compact Bento mode) */}
+          <div className={compact ? "flex flex-col gap-4" : "grid grid-cols-1 md:grid-cols-3 gap-4"}>
             {/* Donut Ring Card */}
-            <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex items-center gap-4">
-              <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
-                <svg className="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
+            <div className="p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 flex items-center gap-5">
+              <div className="relative w-20 h-20 shrink-0 flex items-center justify-center">
+                <svg className="w-20 h-20 -rotate-90" viewBox="0 0 96 96">
                   <circle
                     cx="48"
                     cy="48"
@@ -149,46 +149,46 @@ export default function AttendanceChartsCard({
                   />
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-lg font-black text-zinc-900 dark:text-zinc-100">
+                  <span className="text-base font-bold text-zinc-950 dark:text-zinc-50 tabular-nums leading-none">
                     {summary.attendanceRate}%
                   </span>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-zinc-400">
+                  <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400 mt-0.5">
                     Rate
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-1.5 text-xs flex-1 min-w-0">
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              <div className={compact ? "grid grid-cols-2 gap-x-5 gap-y-2 text-xs flex-1 min-w-0" : "space-y-1.5 text-xs flex-1 min-w-0"}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                     Present
                   </span>
-                  <span className="font-bold text-zinc-900 dark:text-zinc-100">
+                  <span className="font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                     {summary.presentCount}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-amber-500" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                     Late
                   </span>
-                  <span className="font-bold text-zinc-900 dark:text-zinc-100">
+                  <span className="font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                     {summary.lateCount}
                   </span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1">
-                    <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                    <XCircle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     Absent
                   </span>
-                  <span className="font-bold text-zinc-900 dark:text-zinc-100">
+                  <span className="font-bold text-zinc-950 dark:text-zinc-50 tabular-nums">
                     {summary.absentCount}
                   </span>
                 </div>
-                <div className="pt-1 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+                <div className={compact ? "flex items-center justify-between gap-2" : "pt-1 border-t border-zinc-200 dark:border-zinc-800 flex items-center justify-between gap-2"}>
                   <span className="text-zinc-500 dark:text-zinc-400">Live Time</span>
-                  <span className="font-mono font-bold text-blue-600 dark:text-blue-400">
+                  <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
                     {formatDuration(summary.totalAttendedSeconds)}
                   </span>
                 </div>
@@ -196,7 +196,7 @@ export default function AttendanceChartsCard({
             </div>
 
             {/* Session-by-Session Bar Chart */}
-            <div className="md:col-span-2 min-w-0 overflow-hidden p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-950/50 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between">
+            <div className={compact ? "min-w-0 overflow-hidden p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between" : "md:col-span-2 min-w-0 overflow-hidden p-4 rounded-xl bg-zinc-50 dark:bg-zinc-950/60 border border-zinc-200/80 dark:border-zinc-800 flex flex-col justify-between"}>
               <div className="flex items-center justify-between gap-2 mb-3">
                 <span className="text-xs font-bold text-zinc-700 dark:text-zinc-300 truncate">
                   Session Attendance % (Last {Math.min(5, chartBars.length)})
