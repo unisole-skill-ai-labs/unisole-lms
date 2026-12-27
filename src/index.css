@@ -8,66 +8,66 @@
   }
   :root {
     --nav-h: 4rem;
-    --background: 0 0% 100%; /* #ffffff */
+    --background: 0 0% 98%; /* #fafafa */
     --foreground: 240 10% 4%; /* #09090b */
-    
-    --card: 0 0% 100%;
+
+    --card: 0 0% 100%; /* #ffffff */
     --card-foreground: 240 10% 4%;
-    
+
     --popover: 0 0% 100%;
     --popover-foreground: 240 10% 4%;
-    
-    --primary: 238 84% 59%; /* #4f46e5 */
+
+    --primary: 239 84% 59%; /* #4f46e5 Electric Indigo */
     --primary-foreground: 0 0% 100%;
-    
+
     --secondary: 240 5% 96%; /* #f4f4f5 */
     --secondary-foreground: 240 6% 10%;
-    
-    --muted: 240 4% 46%; /* #71717a */
-    --muted-foreground: 240 4% 46%;
-    
+
+    --muted: 240 5% 96%; /* #f4f4f5 */
+    --muted-foreground: 240 4% 46%; /* #71717a */
+
     --accent: 240 5% 96%;
     --accent-foreground: 240 6% 10%;
-    
-    --destructive: 0 84% 60%;
+
+    --destructive: 0 84% 60%; /* #ef4444 */
     --destructive-foreground: 0 0% 98%;
 
     --border: 240 6% 90%; /* #e4e4e7 */
     --input: 240 6% 90%;
-    --ring: 238 84% 59%;
+    --ring: 239 84% 59%;
 
     --radius: 0.625rem;
-    --radius-card: 1rem;
+    --radius-card: 0.875rem;
   }
 
   .dark {
-    --background: 224 25% 6%; /* #0b0d13 */
-    --foreground: 210 40% 98%; /* #f8fafc */
-    
-    --card: 224 24% 10%; /* #121622 */
-    --card-foreground: 210 40% 98%;
-    
-    --popover: 224 24% 10%; /* #121622 */
-    --popover-foreground: 210 40% 98%;
-    
-    --primary: 238 84% 67%; /* #6366f1 */
+    --background: 240 10% 4%; /* #09090b true neutral zinc */
+    --foreground: 0 0% 98%; /* #fafafa */
+
+    --card: 240 6% 7%; /* #111113 */
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 6% 7%;
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 239 84% 67%; /* #6366f1 */
     --primary-foreground: 0 0% 100%;
-    
-    --secondary: 224 20% 16%; /* #1e2433 */
-    --secondary-foreground: 210 40% 98%;
-    
-    --muted: 220 14% 65%; /* #94a3b8 */
-    --muted-foreground: 220 14% 60%;
-    
-    --accent: 224 20% 16%; /* #1e2433 */
-    --accent-foreground: 210 40% 98%;
-    
+
+    --secondary: 240 4% 16%; /* #27272a */
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 4% 16%;
+    --muted-foreground: 240 5% 65%; /* #a1a1aa */
+
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+
     --destructive: 0 63% 51%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 224 20% 18%; /* #23293a */
-    --input: 224 20% 18%;
-    --ring: 238 84% 67%;
+    --border: 240 4% 16%; /* #27272a */
+    --input: 240 4% 16%;
+    --ring: 239 84% 67%;
   }
 }
 
@@ -80,23 +80,20 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-background text-foreground antialiased selection:bg-zinc-900 selection:text-white dark:selection:bg-zinc-100 dark:selection:text-zinc-900;
+    @apply bg-background text-foreground antialiased selection:bg-indigo-600 selection:text-white dark:selection:bg-indigo-500 dark:selection:text-white;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     overflow-x: clip;
   }
+  /* Unified Indigo focus ring — kills harsh Chrome black outlines globally */
   input:focus,
   textarea:focus,
-  select:focus {
-    outline: none;
-    border-color: rgb(14 165 233);
-    box-shadow: 0 0 0 3px rgb(14 165 233 / 0.15);
-  }
+  select:focus,
   input:focus-visible,
   textarea:focus-visible,
   select:focus-visible {
     outline: none;
-    border-color: rgb(14 165 233);
-    box-shadow: 0 0 0 3px rgb(14 165 233 / 0.15);
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.14);
   }
   button:focus:not(:focus-visible),
   a:focus:not(:focus-visible) {

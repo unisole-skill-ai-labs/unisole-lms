@@ -110,7 +110,7 @@ export default function Header() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white dark:bg-zinc-950 border-b border-zinc-200/80 dark:border-zinc-800/80 transition-all shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800/80 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             {/* Left: Mobile Drawer Trigger + Brand Logo */}
@@ -122,22 +122,22 @@ export default function Header() {
                 aria-label="Open learner navigation drawer"
                 aria-controls="learner-navigation-drawer"
                 aria-expanded={drawerOpen}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center -ml-2 rounded-xl text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center -ml-2 rounded-lg text-zinc-600 dark:text-zinc-300 hover:text-zinc-950 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
               >
-                <Menu className="w-5 h-5 stroke-[2]" />
+                <Menu className="w-5 h-5 stroke-[1.9]" />
               </button>
 
-              <Link to="/" className="flex items-center gap-2.5 sm:gap-3 group">
+              <Link to="/" className="flex items-center gap-2.5 group">
                 <img
                   src="https://res.cloudinary.com/hehmsemf/image/upload/f_auto,q_auto,w_64/v1785299421/Unisole_logo_new_mhqbma.png"
                   alt="Unisole Logo"
-                  className="w-8 h-8 rounded-lg object-contain shadow-xs"
+                  className="w-8 h-8 rounded-lg object-contain ring-1 ring-zinc-200 dark:ring-zinc-800"
                 />
                 <div className="flex flex-col">
-                  <span className="font-extrabold text-base sm:text-lg text-zinc-900 dark:text-zinc-100 tracking-tight leading-none">
-                    Unisole <span className="text-blue-600 dark:text-blue-400">LMS</span>
+                  <span className="font-display font-bold text-base text-zinc-950 dark:text-zinc-50 tracking-tight leading-none">
+                    Unisole <span className="text-indigo-600 dark:text-indigo-400">LMS</span>
                   </span>
-                  <span className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mt-0.5 hidden xs:block">
+                  <span className="text-[10px] font-medium text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mt-0.5 hidden xs:block">
                     Skill AI Labs
                   </span>
                 </div>
@@ -154,13 +154,13 @@ export default function Header() {
                       key={link.name}
                       to={link.path}
                       {...getPrefetchHandlers(link.path)}
-                      className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-all ${
                         active
-                          ? "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 shadow-xs"
-                          : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                          ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 ring-1 ring-indigo-200/70 dark:ring-indigo-500/25 font-semibold"
+                          : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60"
                       }`}
                     >
-                      <Icon className={`w-3.5 h-3.5 ${active ? "text-blue-600 dark:text-blue-400" : "text-zinc-400 dark:text-zinc-500"}`} />
+                      <Icon className={`w-3.5 h-3.5 ${active ? "text-indigo-600 dark:text-indigo-400" : "text-zinc-400 dark:text-zinc-500"}`} />
                       {link.name}
                     </Link>
                   );
@@ -173,7 +173,7 @@ export default function Header() {
               {isAuthenticated && dues.length > 0 && (
                 <Link
                   to="/profile"
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-semibold transition-colors whitespace-nowrap"
                   title="You have pending fees due. Click to pay now."
                 >
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
@@ -187,12 +187,12 @@ export default function Header() {
                   to="/notifications"
                   {...getPrefetchHandlers("/notifications")}
                   aria-label="Notifications"
-                  className="relative min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                  className="relative min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors"
                   title="Notifications"
                 >
                   <Bell className="w-4 h-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-zinc-950" />
+                    <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-indigo-500 ring-2 ring-white dark:ring-[#09090B]" />
                   )}
                 </Link>
               )}
@@ -201,7 +201,7 @@ export default function Header() {
               <button
                 onClick={toggleTheme}
                 aria-label="Toggle Theme"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors cursor-pointer"
               >
                 {theme === "dark" ? (
                   <Sun className="w-4 h-4 text-amber-400" />
@@ -215,10 +215,10 @@ export default function Header() {
                 <div className="relative" ref={dropdownRef}>
                   <button
                     onClick={() => setProfileOpen((prev) => !prev)}
-                    className="min-h-[44px] min-w-[44px] flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-blue-500/30 transition-all cursor-pointer"
+                    className="min-h-[40px] min-w-[40px] flex items-center justify-center p-0.5 rounded-full hover:ring-2 hover:ring-indigo-500/30 transition-all cursor-pointer"
                     aria-label="User Profile Menu"
                   >
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-sky-500 flex items-center justify-center text-white text-xs font-bold shadow-xs overflow-hidden border border-zinc-200/80 dark:border-zinc-700">
+                    <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white text-xs font-bold shadow-xs overflow-hidden ring-1 ring-zinc-200 dark:ring-zinc-700">
                       {user.avatar ? (
                         <img src={user.avatar} alt={user.name || "Avatar"} className="w-full h-full object-cover" />
                       ) : (
@@ -229,10 +229,10 @@ export default function Header() {
 
                   {/* Profile Dropdown Menu */}
                   {profileOpen && (
-                    <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white dark:bg-[#121622] rounded-2xl shadow-xl border border-zinc-200/90 dark:border-zinc-800 p-3 z-50">
+                    <div className="absolute right-0 mt-2 w-64 sm:w-72 bg-white dark:bg-[#111113] rounded-xl shadow-2xl border border-zinc-200 dark:border-zinc-800 p-3 z-50">
                       {/* User Header */}
                       <div className="flex items-center gap-3 pb-3 mb-2 border-b border-zinc-100 dark:border-zinc-800">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-blue-600 to-sky-500 flex items-center justify-center text-white text-sm font-bold shadow-xs shrink-0 overflow-hidden">
+                        <div className="w-10 h-10 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white text-sm font-bold shadow-xs shrink-0 overflow-hidden">
                           {user.avatar ? (
                             <img src={user.avatar} alt={user.name || "Avatar"} className="w-full h-full object-cover" />
                           ) : (

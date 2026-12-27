@@ -167,12 +167,31 @@ export default function App() {
         <Route path="reports" element={<AdminReportsPage />} />
       </Route>
 
+      {/* Dedicated Full-Bleed Split-Screen Auth Pages */}
+      <Route
+        path="/login"
+        element={
+          <ChunkErrorBoundary>
+            <Suspense fallback={<PageSkeletonFallback />}>
+              <LoginPage />
+            </Suspense>
+          </ChunkErrorBoundary>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <ChunkErrorBoundary>
+            <Suspense fallback={<PageSkeletonFallback />}>
+              <RegisterPage />
+            </Suspense>
+          </ChunkErrorBoundary>
+        }
+      />
+      <Route path="/signup" element={<Navigate to="/register" replace />} />
+
       {/* Main Student LMS Shell */}
       <Route path="/" element={<Layout />}>
-        {/* sargam - Public Auth Entrypoints */}
-        <Route path="login" element={<LoginPage />} />
-        <Route path="register" element={<RegisterPage />} />
-        <Route path="signup" element={<Navigate to="/register" replace />} />
 
         {/* Protected LMS Routes - Full LMS Wall behind Login / Register */}
         <Route
