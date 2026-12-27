@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  Eye,
   ExternalLink,
   FileEdit,
   Loader2,
@@ -24,10 +25,13 @@ import {
   useGetMeQuery,
   useGetMyPathwaysQuery,
   useUpdateLogbookEntryMutation,
+  type LogbookActivityType,
   type LogbookEntry,
   type LogbookStatus,
 } from "../store/apiSlice";
 import { extractErrorMessage } from "../utils/error";
+import { ACTIVITY_TYPE_META } from "../components/lms/QuickLogbookModal";
+import { OfficialLogbookPreviewModal } from "../components/lms/OfficialLogbookPreviewModal";
 
 const TARGET_HOURS = 120;
 
@@ -168,6 +172,12 @@ export default function LogbookPage() {
 
   // Form state
   const [editingEntry, setEditingEntry] = useState<LogbookEntry | null>(null);
+  const [activityType, setActivityType] = useState<LogbookActivityType>("PRACTICAL");
+  const [title, setTitle] = useState<string>("");
+  const [learningOutcome, setLearningOutcome] = useState<string>("");
+  const [location, setLocation] = useState<string>("");
+  const [partFilter, setPartFilter] = useState<"ALL" | LogbookActivityType>("ALL");
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const [weekNumber, setWeekNumber] = useState<string>("1");
   const [entryDate, setEntryDate] = useState<string>(todayIso());
   const [hoursCompleted, setHoursCompleted] = useState<string>("");
@@ -182,6 +192,10 @@ export default function LogbookPage() {
     setEditingEntry(null);
     const nextWeek =
       entries.length > 0 ? Math.min(52, Math.max(...entries.map((e) => e.weekNumber)) + 1) : 1;
+    setActivityType("PRACTICAL");
+    setTitle("");
+    setLearningOutcome("");
+    setLocation("");
     setWeekNumber(String(nextWeek));
     setEntryDate(todayIso());
     setHoursCompleted("");
@@ -194,6 +208,10 @@ export default function LogbookPage() {
     if (entry.status === "VERIFIED") return;
     setEditingEntry(entry);
     setSelectedPathwayId(entry.pathwayId);
+    setActivityType((entry.activityType || "PRACTICAL") as LogbookActivityType);
+    setTitle(entry.title || "");
+    setLearningOutcome(entry.learningOutcome || "");
+    setLocation(entry.location || "");
     setWeekNumber(String(entry.weekNumber));
     setEntryDate(entry.entryDate.slice(0, 10));
     setHoursCompleted(String(entry.hoursCompleted));
@@ -260,6 +278,10 @@ export default function LogbookPage() {
           weekNumber: week,
           entryDate,
           hoursCompleted: hours,
+          activityType,
+          title: title.trim() || null,
+          learningOutcome: learningOutcome.trim() || null,
+          location: location.trim() || null,
           summary: cleanSummary,
           proofUrl: cleanProof || null,
           status,
@@ -275,6 +297,10 @@ export default function LogbookPage() {
           weekNumber: week,
           entryDate,
           hoursCompleted: hours,
+          activityType,
+          title: title.trim() || null,
+          learningOutcome: learningOutcome.trim() || null,
+          location: location.trim() || null,
           summary: cleanSummary,
           proofUrl: cleanProof || null,
           status,
@@ -354,6 +380,15 @@ export default function LogbookPage() {
 
             <button
               type="button"
+              data-testid="preview-official-logbook-btn"
+              onClick={() => setPreviewOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer shadow-xs"
+            >
+              <Eye className="w-4 h-4" />
+              <span>Preview HPU Logbook</span>
+            </button>
+            <button
+              type="button"
               onClick={() => window.print()}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100 transition-colors cursor-pointer shadow-xs"
             >
@@ -365,6 +400,72 @@ export default function LogbookPage() {
 
         {/* Summary Progress Banner */}
         <div className="rounded-2xl bg-white dark:bg-[#121622] border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {(["THEORY", "PRACTICAL", "FIELD_WORK"] as LogbookActivityType[]).map((type) => {
+              const meta = ACTIVITY_TYPE_META[type];
+              const active = activityType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setActivityType(type)}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? "border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {meta.label}
+                    </span>
+                    <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                      {meta.part}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    {meta.hint}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="logbook-title"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Topic / Activity Title
+              </label>
+              <input
+                id="logbook-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Core concepts / Guided lab / Field visit"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="logbook-location"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Location / Mode <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input
+                id="logbook-location"
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. UNISOLE Live Lab / Field Site"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -437,6 +538,40 @@ export default function LogbookPage() {
               </span>
             </div>
           </div>
+
+          {/* 3-Part HPU Breakdown: Theory (Part A) / Practical (Part B) / Field Work (Part C) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {(["THEORY", "PRACTICAL", "FIELD_WORK"] as LogbookActivityType[]).map((part) => {
+              const meta = ACTIVITY_TYPE_META[part];
+              const stat = summary.byActivityType?.[part] || {
+                totalHours: entries
+                  .filter((e) => (e.activityType || "PRACTICAL") === part)
+                  .reduce((s, e) => s + Number(e.hoursCompleted || 0), 0),
+                verifiedHours: entries
+                  .filter((e) => (e.activityType || "PRACTICAL") === part && e.status === "VERIFIED")
+                  .reduce((s, e) => s + Number(e.hoursCompleted || 0), 0),
+                targetHours: part === "THEORY" ? 30 : part === "PRACTICAL" ? 40 : 50,
+              };
+              return (
+                <div
+                  key={part}
+                  className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/50 border border-slate-200/70 dark:border-slate-800 space-y-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      {meta.part}: {meta.label}
+                    </span>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {stat.totalHours} / {stat.targetHours}h
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {stat.verifiedHours}h verified
+                  </p>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Add / Edit Entry Form */}
@@ -472,6 +607,72 @@ export default function LogbookPage() {
               No enrolled internship pathway found yet. Once enrolled, select your pathway to log hours.
             </div>
           )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {(["THEORY", "PRACTICAL", "FIELD_WORK"] as LogbookActivityType[]).map((type) => {
+              const meta = ACTIVITY_TYPE_META[type];
+              const active = activityType === type;
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setActivityType(type)}
+                  className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                    active
+                      ? "border-indigo-600 bg-indigo-50/70 dark:bg-indigo-500/15 ring-1 ring-indigo-500"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                      {meta.label}
+                    </span>
+                    <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                      {meta.part}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+                    {meta.hint}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="logbook-title"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Topic / Activity Title
+              </label>
+              <input
+                id="logbook-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Core concepts / Guided lab / Field visit"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="logbook-location"
+                className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              >
+                Location / Mode <span className="text-slate-400 font-normal">(optional)</span>
+              </label>
+              <input
+                id="logbook-location"
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="e.g. UNISOLE Live Lab / Field Site"
+                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
@@ -544,6 +745,23 @@ export default function LogbookPage() {
               value={summaryText}
               onChange={(e) => setSummaryText(e.target.value)}
               placeholder="Summarize tasks completed, skills practiced, deliverables, and key learnings..."
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="logbook-outcome"
+              className="block text-xs font-semibold text-slate-700 dark:text-slate-300"
+            >
+              Learning Outcome <span className="text-slate-400 font-normal">(optional — shown in Official Logbook)</span>
+            </label>
+            <textarea
+              id="logbook-outcome"
+              rows={2}
+              value={learningOutcome}
+              onChange={(e) => setLearningOutcome(e.target.value)}
+              placeholder="What key concept, skill, or outcome did you achieve?"
               className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
             />
           </div>
@@ -642,9 +860,37 @@ export default function LogbookPage() {
             </div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {entries.map((entry) => {
+              <div className="px-5 py-3 flex flex-wrap items-center gap-2 bg-slate-50/50 dark:bg-slate-900/30">
+                {(
+                  [
+                    { id: "ALL", label: "All Parts" },
+                    { id: "THEORY", label: "Part A: Theory" },
+                    { id: "PRACTICAL", label: "Part B: Practical" },
+                    { id: "FIELD_WORK", label: "Part C: Field Work" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setPartFilter(tab.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                      partFilter === tab.id
+                        ? "bg-indigo-600 text-white"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              {entries
+                .filter((e) => partFilter === "ALL" || (e.activityType || "PRACTICAL") === partFilter)
+                .map((entry) => {
                 const isVerified = entry.status === "VERIFIED";
                 const isRowDeleting = isDeleting && deletingId === entry.id;
+                const partMeta =
+                  ACTIVITY_TYPE_META[(entry.activityType || "PRACTICAL") as LogbookActivityType] ||
+                  ACTIVITY_TYPE_META.PRACTICAL;
                 return (
                   <div
                     key={entry.id}
@@ -654,6 +900,11 @@ export default function LogbookPage() {
                       <div className="flex flex-wrap items-center gap-2.5">
                         <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
                           Week {entry.weekNumber}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${partMeta.badgeClass}`}
+                        >
+                          {partMeta.part} · {partMeta.label}
                         </span>
                         <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                           {entry.entryDate.slice(0, 10)}
@@ -698,9 +949,22 @@ export default function LogbookPage() {
                       </div>
                     </div>
 
+                    {entry.title && (
+                      <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                        {entry.title}
+                      </h4>
+                    )}
+
                     <p className="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                       {entry.summary}
                     </p>
+
+                    {entry.learningOutcome && (
+                      <p className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/60 px-3 py-2 rounded-lg border border-slate-200/60 dark:border-slate-800">
+                        <strong className="text-slate-800 dark:text-slate-200">Learning Outcome:</strong>{" "}
+                        {entry.learningOutcome}
+                      </p>
+                    )}
 
                     {entry.proofUrl && (
                       <a
@@ -889,6 +1153,17 @@ export default function LogbookPage() {
           </div>
         </div>
       </div>
+
+      <OfficialLogbookPreviewModal
+        open={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        studentName={profile.name}
+        studentPhone={profile.phone}
+        studentEmail={profile.email}
+        pathwayTitle={selectedPathwayTitle}
+        entries={entries}
+        summary={summary}
+      />
     </div>
   );
 }

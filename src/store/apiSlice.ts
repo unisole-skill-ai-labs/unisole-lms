@@ -1454,6 +1454,13 @@ export const apiSlice = createApi({
         weekNumber: number;
         entryDate: string;
         hoursCompleted: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
         summary: string;
         proofUrl?: string | null;
         status?: "DRAFT" | "SUBMITTED";
@@ -1475,6 +1482,13 @@ export const apiSlice = createApi({
         weekNumber?: number;
         entryDate?: string;
         hoursCompleted?: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
         summary?: string;
         proofUrl?: string | null;
         status?: "DRAFT" | "SUBMITTED";
@@ -1535,6 +1549,13 @@ export const apiSlice = createApi({
         weekNumber?: number;
         entryDate?: string;
         hoursCompleted?: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
         summary?: string;
         proofUrl?: string | null;
         status?: LogbookStatus;
@@ -2063,6 +2084,8 @@ export interface InternshipReport {
 
 export type LogbookStatus = "DRAFT" | "SUBMITTED" | "VERIFIED" | "NEEDS_REVISION";
 
+export type LogbookActivityType = "THEORY" | "PRACTICAL" | "FIELD_WORK";
+
 export interface LogbookEntry {
   id: string;
   userId: string;
@@ -2071,6 +2094,13 @@ export interface LogbookEntry {
   weekNumber: number;
   entryDate: string;
   hoursCompleted: number;
+  activityType?: LogbookActivityType;
+  title?: string | null;
+  learningOutcome?: string | null;
+  location?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  lessonId?: string | null;
   summary: string;
   proofUrl: string | null;
   status: LogbookStatus;
@@ -2086,11 +2116,18 @@ export interface LogbookEntry {
   verifierName?: string | null;
 }
 
+export interface LogbookActivityBreakdown {
+  totalHours: number;
+  verifiedHours: number;
+  targetHours: number;
+}
+
 export interface LogbookSummary {
   totalHours: number;
   verifiedHours: number;
   targetHours: number;
   progressPct: number;
+  byActivityType?: Record<LogbookActivityType, LogbookActivityBreakdown>;
 }
 
 export interface LogbookListResponse {
