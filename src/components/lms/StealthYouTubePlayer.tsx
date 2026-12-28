@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useEffect, useRef, useState } from "react";
+import { trackEvent } from "../../lib/analytics";
 import {
   Play,
   Pause,
@@ -362,6 +363,9 @@ export default function StealthYouTubePlayer({
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
 
+  const milestonesRef = useRef<Set<number>>(new Set());
+  const firedStartRef = useRef(false);
+
   // Create YT.Player ONCE per mount; destroy on unmount
   useEffect(() => {
     if (!videoId) return;
@@ -413,8 +417,22 @@ export default function StealthYouTubePlayer({
               if (state === YT.PlayerState.PLAYING) {
                 setStatus("playing");
                 setHasStarted(true);
+                if (!firedStartRef.current) {
+                  firedStartRef.current = true;
+                  trackEvent("video_started", {
+                    videoId: mountedVideoIdRef.current || videoId,
+                    duration: dur,
+                  });
+                }
               } else if (state === YT.PlayerState.PAUSED) {
                 setStatus("paused");
+                const ct = Number(e.target.getCurrentTime?.() || 0);
+                trackEvent("video_paused", {
+                  videoId: mountedVideoIdRef.current || videoId,
+                  currentTime: Math.round(ct),
+                  duration: Math.round(dur),
+                  percent: dur > 0 ? Math.round((ct / dur) * 100) : 0,
+                });
               } else if (state === YT.PlayerState.BUFFERING) {
                 setStatus("buffering");
               } else if (state === YT.PlayerState.CUED) {
@@ -422,6 +440,10 @@ export default function StealthYouTubePlayer({
               } else if (state === YT.PlayerState.ENDED) {
                 setStatus("ended");
                 fireWatchedOnce();
+                trackEvent("video_completed", {
+                  videoId: mountedVideoIdRef.current || videoId,
+                  duration: Math.round(dur),
+                });
               } else if (state === -1) {
                 // UNSTARTED
                 setStatus((prev) => (prev === "loading" ? "loading" : "ready"));
@@ -463,6 +485,8 @@ export default function StealthYouTubePlayer({
   // Switch lessons using cueVideoById without re-creating YT.Player
   useEffect(() => {
     hasFiredWatchedRef.current = false;
+    firedStartRef.current = false;
+    milestonesRef.current = new Set();
     setHasStarted(false);
     setDuration(0);
     setPlaybackRate(1);
@@ -484,6 +508,39 @@ export default function StealthYouTubePlayer({
       }
     }
   }, [videoId, videoUrl]);
+
+  // Mixpanel YouTube progress milestones (25%, 50%, 75%, 90% completed)
+  useEffect(() => {
+    if (status !== "playing") return;
+    const interval = window.setInterval(() => {
+      const p = playerRef.current;
+      if (!p?.getCurrentTime || !p?.getDuration) return;
+      const ct = Number(p.getCurrentTime() || 0);
+      const dur = Number(p.getDuration() || 0);
+      if (dur <= 0) return;
+      const pct = Math.floor((ct / dur) * 100);
+      for (const mark of [25, 50, 75]) {
+        if (pct >= mark && !milestonesRef.current.has(mark)) {
+          milestonesRef.current.add(mark);
+          trackEvent(`video_progress_${mark}`, {
+            videoId: mountedVideoIdRef.current || videoId,
+            currentTime: Math.round(ct),
+            duration: Math.round(dur),
+            percent: mark,
+          });
+        }
+      }
+      if (pct >= 90 && !milestonesRef.current.has(90)) {
+        milestonesRef.current.add(90);
+        trackEvent("video_completed", {
+          videoId: mountedVideoIdRef.current || videoId,
+          duration: Math.round(dur),
+          percent: pct,
+        });
+      }
+    }, 5000);
+    return () => window.clearInterval(interval);
+  }, [status, videoId]);
 
   // Stall detection: if buffering > 8s, show Slow connection + Retry
   useEffect(() => {
