@@ -20,8 +20,8 @@ export function initAnalytics(): void {
       debug: environment === "local",
       track_pageview: "full-url",
       persistence: "localStorage",
-      autocapture: true,
-      record_sessions_percent: 100,
+      autocapture: false,
+      record_sessions_percent: 20,
       record_mask_text_selector: 'input[type="password"], input[type="tel"], [data-private]',
     });
     mixpanel.register({
