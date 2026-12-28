@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Bell,
   AlertCircle,
+  MessageSquare,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
@@ -28,6 +29,7 @@ import LearnerDrawer from "./LearnerDrawer";
 import { prefetchByPath, getPrefetchHandlers } from "../../utils/routePrefetch";
 import {
   useGetNotificationsQuery,
+  useGetLmsNoticesQuery,
   useGetMyDuesQuery,
   useGetInternshipEligibilityQuery,
 } from "../../store/apiSlice";
@@ -47,7 +49,11 @@ export default function Header() {
     skip: !isAuthenticated,
     pollingInterval: 60000,
   });
-  const unreadCount = notifData?.unreadCount || 0;
+  const { data: noticeData } = useGetLmsNoticesQuery(undefined, {
+    skip: !isAuthenticated,
+    pollingInterval: 60000,
+  });
+  const unreadCount = (notifData?.unreadCount || 0) + (noticeData?.unreadCount || 0);
 
   const { data: duesData } = useGetMyDuesQuery(undefined, {
     skip: !isAuthenticated,
@@ -66,6 +72,7 @@ export default function Header() {
     ...(isInternshipEligible
       ? [{ name: "Logbook", path: "/logbook", icon: BookOpenCheck, authRequired: true }]
       : []),
+    { name: "Ask Mentor", path: "/support", icon: MessageSquare, authRequired: true },
     { name: "SmartBoard", path: "/smartboard", icon: Sparkles, authRequired: true },
   ];
 

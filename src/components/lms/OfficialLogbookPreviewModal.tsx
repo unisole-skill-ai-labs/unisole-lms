@@ -1,6 +1,7 @@
-import React from "react";
-import { Printer, X } from "lucide-react";
-import type { LogbookActivityType, LogbookEntry, LogbookSummary } from "../../store/apiSlice";
+import React, { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import { Download, Eye, FileText, Loader2, Printer, X } from "lucide-react";
+import { API_BASE_URL, type LogbookActivityType, type LogbookEntry, type LogbookSummary } from "../../store/apiSlice";
 
 interface OfficialLogbookPreviewModalProps {
   open: boolean;
@@ -9,6 +10,8 @@ interface OfficialLogbookPreviewModalProps {
   studentPhone?: string;
   studentEmail?: string;
   pathwayTitle: string;
+  pathwayId?: string;
+  studentUserId?: string;
   entries: LogbookEntry[];
   summary: LogbookSummary;
 }
@@ -26,12 +29,12 @@ const PARTS: Array<{
   {
     type: "PRACTICAL",
     heading: "Part B — Practical & Guided Lab Exercises",
-    subtitle: "Hands-on labs, coding tasks, guided practice (Target: 40 hrs)",
+    subtitle: "Hands-on labs, coding tasks, guided practice (Target: 30 hrs)",
   },
   {
     type: "FIELD_WORK",
     heading: "Part C — Field Work & Project Work",
-    subtitle: "Project implementation, field work, testing & documentation (Target: 50 hrs)",
+    subtitle: "Project implementation, field work, testing & documentation (Target: 60 hrs)",
   },
 ];
 
@@ -50,9 +53,96 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
   studentPhone,
   studentEmail,
   pathwayTitle,
+  pathwayId,
+  studentUserId,
   entries,
   summary,
 }) => {
+  const token = useSelector((state: any) => state?.auth?.token as string | undefined);
+  const [viewMode, setViewMode] = useState<"formatted" | "pdf">("formatted");
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
+
+  const buildPdfUrl = (inline: boolean) => {
+    const params = new URLSearchParams();
+    if (pathwayId) params.set("pathwayId", pathwayId);
+    if (studentUserId) params.set("userId", studentUserId);
+    if (inline) params.set("inline", "1");
+    const qs = params.toString();
+    return `${API_BASE_URL}/api/lms/logbook/export-pdf${qs ? `?${qs}` : ""}`;
+  };
+
+  useEffect(() => {
+    if (!open || viewMode !== "pdf") return;
+    let active = true;
+    let createdUrl: string | null = null;
+    setPdfLoading(true);
+    setPdfError(null);
+
+    fetch(buildPdfUrl(true), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then(async (res) => {
+        if (!res.ok) {
+          const msg = await res.json().catch(() => ({}));
+          throw new Error(msg?.error || `PDF generation failed (${res.status})`);
+        }
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        createdUrl = URL.createObjectURL(blob);
+        setPdfBlobUrl(createdUrl);
+      })
+      .catch((err: any) => {
+        if (!active) return;
+        setPdfError(err?.message || "Could not load PDF preview.");
+      })
+      .finally(() => {
+        if (active) setPdfLoading(false);
+      });
+
+    return () => {
+      active = false;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [open, viewMode, pathwayId, studentUserId, token]);
+
+  useEffect(() => {
+    if (!open) {
+      setViewMode("formatted");
+      setPdfBlobUrl(null);
+      setPdfError(null);
+    }
+  }, [open]);
+
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    setPdfError(null);
+    try {
+      const res = await fetch(buildPdfUrl(false), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const msg = await res.json().catch(() => ({}));
+        throw new Error(msg?.error || `PDF download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(studentName || "student").replace(/[^a-zA-Z0-9_-]+/g, "_")}_NEP_Logbook.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err: any) {
+      setPdfError(err?.message || "Could not download PDF.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   if (!open) return null;
 
   const grouped: Record<LogbookActivityType, LogbookEntry[]> = {
@@ -82,9 +172,7 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
           <tr>
             <td>${idx + 1}</td>
             <td>${escapeHtml(item.entryDate)}<br/><small>Wk ${item.weekNumber}</small></td>
-            <td><strong>${escapeHtml(item.title || part.heading)}</strong>${
-                  item.location ? `<br/><small>${escapeHtml(item.location)}</small>` : ""
-                }</td>
+            <td><strong>${escapeHtml(item.title || part.heading)}</strong></td>
             <td>${escapeHtml(item.learningOutcome || item.summary)}</td>
             <td style="text-align:right;">${Number(item.hoursCompleted).toFixed(2)}h</td>
             <td>${escapeHtml(item.status)}</td>
@@ -129,7 +217,7 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
   </style>
 </head>
 <body>
-  <h1>HPU NEP 120-Hour Internship Logbook</h1>
+  <h1>NEP 120-Hour Internship Logbook</h1>
   <div class="sub">UNISOLE Skill AI Labs · Official Activity &amp; Hours Record</div>
   <div class="meta">
     <div><strong>Student:</strong> ${escapeHtml(studentName)}</div>
@@ -161,20 +249,55 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200 dark:border-zinc-800">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Official HPU NEP 120-Hour Logbook Preview
+              Official NEP 120-Hour Logbook Preview
             </h2>
             <p className="text-xs text-slate-500 dark:text-zinc-400">
               {studentName} · {pathwayTitle} · {summary.verifiedHours}h verified / {summary.totalHours}h logged
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-slate-200 dark:border-zinc-700 p-0.5 bg-slate-50 dark:bg-zinc-950">
+              <button
+                type="button"
+                onClick={() => setViewMode("formatted")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                  viewMode === "formatted"
+                    ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200"
+                }`}
+              >
+                <Eye className="w-3 h-3" />
+                Preview
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("pdf")}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                  viewMode === "pdf"
+                    ? "bg-white dark:bg-zinc-800 text-slate-900 dark:text-white shadow-2xs"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-zinc-200"
+                }`}
+              >
+                <FileText className="w-3 h-3" />
+                PDF View
+              </button>
+            </div>
+            <button
+              type="button"
+              disabled={downloading}
+              onClick={handleDownloadPdf}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              Download PDF
+            </button>
             <button
               type="button"
               onClick={handlePrint}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print / Save PDF
+              Print
             </button>
             <button
               type="button"
@@ -186,6 +309,33 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
           </div>
         </div>
 
+        {viewMode === "pdf" ? (
+          <div className="flex-1 min-h-[65vh] bg-slate-100 dark:bg-zinc-950 flex flex-col">
+            {pdfLoading ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
+                <Loader2 className="w-5 h-5 animate-spin text-indigo-600" />
+                Generating A4 PDF logbook...
+              </div>
+            ) : pdfError ? (
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-sm font-semibold text-rose-600">{pdfError}</p>
+                <button
+                  type="button"
+                  onClick={() => setViewMode("formatted")}
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                >
+                  Back to Formatted Preview
+                </button>
+              </div>
+            ) : pdfBlobUrl ? (
+              <iframe
+                title="NEP Logbook PDF Preview"
+                src={pdfBlobUrl}
+                className="w-full h-[68vh] border-0"
+              />
+            ) : null}
+          </div>
+        ) : (
         <div className="p-5 overflow-y-auto space-y-6">
           {PARTS.map((part) => {
             const list = grouped[part.type];
@@ -240,9 +390,6 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
                               <div className="font-semibold text-slate-900 dark:text-white">
                                 {e.title || part.heading}
                               </div>
-                              {e.location && (
-                                <div className="text-[10px] text-slate-500">{e.location}</div>
-                              )}
                             </td>
                             <td className="px-3 py-2 text-slate-700 dark:text-zinc-300">
                               {e.learningOutcome || e.summary}
@@ -273,6 +420,7 @@ export const OfficialLogbookPreviewModal: React.FC<OfficialLogbookPreviewModalPr
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

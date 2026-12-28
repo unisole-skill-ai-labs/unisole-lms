@@ -1,26 +1,41 @@
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   AlertCircle,
+  ArrowLeft,
   BookOpenCheck,
+  CheckCheck,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Download,
   ExternalLink,
   FileEdit,
+  FileSpreadsheet,
+  Layers,
   Loader2,
   Pencil,
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
+  Users,
   X,
 } from "lucide-react";
 import {
+  API_BASE_URL,
+  useAdminUpdateLogbookEntryMutation,
+  useGetAdminBatchesQuery,
   useGetLogbookReviewEntriesQuery,
   useVerifyLogbookEntryMutation,
-  useAdminUpdateLogbookEntryMutation,
+  type LogbookActivityType,
   type LogbookEntry,
   type LogbookStatus,
 } from "../../store/apiSlice";
 import { extractErrorMessage } from "../../utils/error";
+
+type StudentTab = "TO_VERIFY" | "VERIFIED" | "NEEDS_REVISION" | "ALL";
 
 const STATUS_BADGE: Record<
   LogbookStatus,
@@ -28,80 +43,331 @@ const STATUS_BADGE: Record<
 > = {
   DRAFT: {
     label: "Draft",
-    className:
-      "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+    className: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
     icon: FileEdit,
   },
   SUBMITTED: {
-    label: "Submitted",
-    className:
-      "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
+    label: "To Verify",
+    className: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
     icon: Clock,
   },
   VERIFIED: {
     label: "Verified",
-    className:
-      "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+    className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
     icon: CheckCircle2,
   },
   NEEDS_REVISION: {
     label: "Needs Revision",
-    className:
-      "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+    className: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
     icon: AlertCircle,
   },
 };
 
-function formatDateTime(iso?: string | null) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const PART_BADGE: Record<LogbookActivityType, { label: string; className: string }> = {
+  THEORY: {
+    label: "Part A · Theory",
+    className: "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300",
+  },
+  PRACTICAL: {
+    label: "Part B · Practical",
+    className: "bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
+  },
+  FIELD_WORK: {
+    label: "Part C · Field Work",
+    className: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  },
+};
+
+interface StudentGroup {
+  userId: string;
+  studentName: string;
+  studentPhone: string;
+  pathwayId: string;
+  pathwayTitle: string;
+  entries: LogbookEntry[];
+  totalHours: number;
+  verifiedHours: number;
+  toVerifyCount: number;
+  verifiedCount: number;
+  revisionCount: number;
+}
+
+interface BatchGroup {
+  id: string;
+  name: string;
+  subtitle: string;
+  studentCount: number;
+  toVerifyCount: number;
+  verifiedCount: number;
+  revisionCount: number;
+  totalHours: number;
+  verifiedHours: number;
+  students: StudentGroup[];
 }
 
 export default function AdminLogbookPage() {
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [pathwayFilter, setPathwayFilter] = useState<string>("");
-  const [userIdFilter, setUserIdFilter] = useState<string>("");
+  const token = useSelector((state: any) => state?.auth?.token as string | undefined);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [studentTab, setStudentTab] = useState<StudentTab>("TO_VERIFY");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [expandedStudents, setExpandedStudents] = useState<Record<string, boolean>>({});
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [exportingBatchId, setExportingBatchId] = useState<string | null>(null);
+  const [downloadingPdfUserId, setDownloadingPdfUserId] = useState<string | null>(null);
 
-  const queryParams = useMemo(
-    () => ({
-      status: statusFilter || undefined,
-      pathwayId: pathwayFilter.trim() || undefined,
-      userId: userIdFilter.trim() || undefined,
-    }),
-    [statusFilter, pathwayFilter, userIdFilter]
-  );
-
+  const { data: batchesData } = useGetAdminBatchesQuery();
   const {
     data,
     isLoading,
     isFetching,
     error,
     refetch,
-  } = useGetLogbookReviewEntriesQuery(queryParams);
+  } = useGetLogbookReviewEntriesQuery({ limit: 500 });
 
   const [verifyEntry] = useVerifyLogbookEntryMutation();
   const [adminUpdateEntry] = useAdminUpdateLogbookEntryMutation();
 
+  // Edit modal state
   const [editingEntry, setEditingEntry] = useState<LogbookEntry | null>(null);
-  const [editWeek, setEditWeek] = useState<string>("");
-  const [editDate, setEditDate] = useState<string>("");
-  const [editHours, setEditHours] = useState<string>("");
-  const [editSummary, setEditSummary] = useState<string>("");
-  const [editProofUrl, setEditProofUrl] = useState<string>("");
+  const [editWeek, setEditWeek] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editHours, setEditHours] = useState("");
+  const [editSummary, setEditSummary] = useState("");
+  const [editProofUrl, setEditProofUrl] = useState("");
   const [editStatus, setEditStatus] = useState<LogbookStatus>("SUBMITTED");
-  const [editNote, setEditNote] = useState<string>("");
+  const [editNote, setEditNote] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [isEditSaving, setIsEditSaving] = useState(false);
+
+  const entries = data?.entries ?? [];
+  const rawBatches: any[] = batchesData?.batches ?? [];
+
+  // Build batch -> student groups without repeating students
+  const batchGroups = useMemo<BatchGroup[]>(() => {
+    const batchMetaMap = new Map<string, { name: string; subtitle: string }>();
+    for (const b of rawBatches) {
+      batchMetaMap.set(b.id, {
+        name: b.name || b.id,
+        subtitle: [b.collegeName, b.pathwayTitle].filter(Boolean).join(" · ") || "Assigned Batch",
+      });
+    }
+
+    const byBatch = new Map<string, LogbookEntry[]>();
+    // Include all batches returned by backend (even if 0 entries yet)
+    for (const b of rawBatches) {
+      byBatch.set(b.id, []);
+    }
+    for (const e of entries) {
+      const key = e.batchId || "__unassigned__";
+      if (!byBatch.has(key)) byBatch.set(key, []);
+      byBatch.get(key)!.push(e);
+    }
+
+    const groups: BatchGroup[] = [];
+    for (const [bId, bEntries] of byBatch.entries()) {
+      const studentMap = new Map<string, StudentGroup>();
+      for (const e of bEntries) {
+        if (!studentMap.has(e.userId)) {
+          studentMap.set(e.userId, {
+            userId: e.userId,
+            studentName: e.studentName || e.userId,
+            studentPhone: e.studentPhone || "",
+            pathwayId: e.pathwayId,
+            pathwayTitle: e.pathwayTitle || e.pathwayId,
+            entries: [],
+            totalHours: 0,
+            verifiedHours: 0,
+            toVerifyCount: 0,
+            verifiedCount: 0,
+            revisionCount: 0,
+          });
+        }
+        const sg = studentMap.get(e.userId)!;
+        sg.entries.push(e);
+        const h = Number(e.hoursCompleted || 0);
+        sg.totalHours += h;
+        if (e.status === "VERIFIED") {
+          sg.verifiedHours += h;
+          sg.verifiedCount += 1;
+        } else if (e.status === "SUBMITTED") {
+          sg.toVerifyCount += 1;
+        } else if (e.status === "NEEDS_REVISION") {
+          sg.revisionCount += 1;
+        }
+      }
+
+      const students = Array.from(studentMap.values()).sort((a, b) => {
+        if (b.toVerifyCount !== a.toVerifyCount) return b.toVerifyCount - a.toVerifyCount;
+        return a.studentName.localeCompare(b.studentName);
+      });
+
+      const meta =
+        bId === "__unassigned__"
+          ? { name: "Unassigned Batch", subtitle: "Entries logged without a batch ID" }
+          : batchMetaMap.get(bId) || { name: bId, subtitle: "Internship Batch" };
+
+      groups.push({
+        id: bId,
+        name: meta.name,
+        subtitle: meta.subtitle,
+        studentCount: students.length,
+        toVerifyCount: students.reduce((s, x) => s + x.toVerifyCount, 0),
+        verifiedCount: students.reduce((s, x) => s + x.verifiedCount, 0),
+        revisionCount: students.reduce((s, x) => s + x.revisionCount, 0),
+        totalHours: Math.round(students.reduce((s, x) => s + x.totalHours, 0) * 100) / 100,
+        verifiedHours: Math.round(students.reduce((s, x) => s + x.verifiedHours, 0) * 100) / 100,
+        students,
+      });
+    }
+
+    return groups.sort((a, b) => {
+      if (a.id === "__unassigned__") return 1;
+      if (b.id === "__unassigned__") return -1;
+      if (b.toVerifyCount !== a.toVerifyCount) return b.toVerifyCount - a.toVerifyCount;
+      return a.name.localeCompare(b.name);
+    });
+  }, [rawBatches, entries]);
+
+  const activeBatch = useMemo(
+    () => (selectedBatchId ? batchGroups.find((b) => b.id === selectedBatchId) || null : null),
+    [selectedBatchId, batchGroups]
+  );
+
+  // Filter students inside the selected batch
+  const visibleStudents = useMemo(() => {
+    if (!activeBatch) return [];
+    const q = searchQuery.trim().toLowerCase();
+    return activeBatch.students.filter((s) => {
+      if (q) {
+        const match =
+          s.studentName.toLowerCase().includes(q) ||
+          s.studentPhone.toLowerCase().includes(q) ||
+          s.userId.toLowerCase().includes(q) ||
+          s.pathwayTitle.toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      if (studentTab === "TO_VERIFY") return s.toVerifyCount > 0;
+      if (studentTab === "VERIFIED") return s.verifiedCount > 0;
+      if (studentTab === "NEEDS_REVISION") return s.revisionCount > 0;
+      return true;
+    });
+  }, [activeBatch, studentTab, searchQuery]);
+
+  const filterEntriesForTab = (list: LogbookEntry[]) => {
+    const filtered = list.filter((e) => {
+      if (studentTab === "TO_VERIFY") return e.status === "SUBMITTED";
+      if (studentTab === "VERIFIED") return e.status === "VERIFIED";
+      if (studentTab === "NEEDS_REVISION") return e.status === "NEEDS_REVISION";
+      return true;
+    });
+    return filtered.sort(
+      (a, b) => b.entryDate.localeCompare(a.entryDate) || b.weekNumber - a.weekNumber
+    );
+  };
+
+  const handleAction = async (entry: LogbookEntry, nextStatus: "VERIFIED" | "NEEDS_REVISION") => {
+    setActionError(null);
+    setActionSuccess(null);
+    const note = (noteDrafts[entry.id] ?? entry.reviewerNote ?? "").trim();
+    if (nextStatus === "NEEDS_REVISION" && !note) {
+      setActionError("Please enter a short note explaining what needs revision.");
+      return;
+    }
+    setSavingId(entry.id);
+    try {
+      await verifyEntry({
+        id: entry.id,
+        status: nextStatus,
+        reviewerNote: note || null,
+      }).unwrap();
+      setNoteDrafts((prev) => {
+        const next = { ...prev };
+        delete next[entry.id];
+        return next;
+      });
+      setActionSuccess(
+        nextStatus === "VERIFIED"
+          ? `Verified ${entry.hoursCompleted}h entry for ${entry.studentName || "student"}.`
+          : `Sent revision request to ${entry.studentName || "student"}.`
+      );
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleVerifyAllForStudent = async (sg: StudentGroup) => {
+    const pending = sg.entries.filter((e) => e.status === "SUBMITTED");
+    if (pending.length === 0) return;
+    setActionError(null);
+    setActionSuccess(null);
+    setSavingId(`bulk-${sg.userId}`);
+    try {
+      for (const e of pending) {
+        await verifyEntry({
+          id: e.id,
+          status: "VERIFIED",
+          reviewerNote: (noteDrafts[e.id] ?? "").trim() || null,
+        }).unwrap();
+      }
+      setActionSuccess(`Verified all ${pending.length} pending entries for ${sg.studentName}.`);
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleExportBatchExcel = async (batchId: string, batchName: string) => {
+    setExportingBatchId(batchId);
+    setActionError(null);
+    try {
+      const qs = `?batchId=${encodeURIComponent(batchId)}`;
+      const res = await fetch(`${API_BASE_URL}/api/lms/logbook/export-batch-xlsx${qs}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`Excel export failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${batchName.replace(/[^a-zA-Z0-9_-]+/g, "_")}_Logbooks.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setExportingBatchId(null);
+    }
+  };
+
+  const handleDownloadStudentPdf = async (sg: StudentGroup) => {
+    setDownloadingPdfUserId(sg.userId);
+    setActionError(null);
+    try {
+      const params = new URLSearchParams({ userId: sg.userId });
+      if (sg.pathwayId) params.set("pathwayId", sg.pathwayId);
+      const res = await fetch(`${API_BASE_URL}/api/lms/logbook/export-pdf?${params.toString()}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) throw new Error(`PDF download failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${sg.studentName.replace(/[^a-zA-Z0-9_-]+/g, "_")}_NEP_Logbook.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setActionError(extractErrorMessage(err));
+    } finally {
+      setDownloadingPdfUserId(null);
+    }
+  };
 
   const openEditModal = (entry: LogbookEntry) => {
     setEditingEntry(entry);
@@ -115,515 +381,695 @@ export default function AdminLogbookPage() {
     setEditError(null);
   };
 
-  const closeEditModal = () => {
-    if (isEditSaving) return;
-    setEditingEntry(null);
-    setEditError(null);
-  };
-
-  const handleAdminEditSubmit = async (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingEntry) return;
     setEditError(null);
-
-    const weekNumber = Number(editWeek);
-    if (!Number.isInteger(weekNumber) || weekNumber < 1 || weekNumber > 52) {
-      setEditError("Week number must be an integer between 1 and 52.");
+    const weekNum = Number(editWeek);
+    const hoursNum = Number(editHours);
+    if (!Number.isInteger(weekNum) || weekNum < 1 || weekNum > 52) {
+      setEditError("Week number must be between 1 and 52.");
       return;
     }
-    const hoursCompleted = Number(editHours);
-    if (!Number.isFinite(hoursCompleted) || hoursCompleted <= 0 || hoursCompleted > 168) {
-      setEditError("Hours must be greater than 0 and at most 168.");
+    if (!Number.isFinite(hoursNum) || hoursNum <= 0 || hoursNum > 168) {
+      setEditError("Hours must be between 0.25 and 168.");
       return;
     }
-    if (editSummary.trim().length < 3) {
-      setEditError("Summary must be at least 3 characters.");
+    if (!editSummary.trim()) {
+      setEditError("Summary is required.");
       return;
     }
-
     setIsEditSaving(true);
     try {
       await adminUpdateEntry({
         id: editingEntry.id,
-        weekNumber,
-        entryDate: editDate.trim(),
-        hoursCompleted,
+        weekNumber: weekNum,
+        entryDate: editDate,
+        hoursCompleted: hoursNum,
         summary: editSummary.trim(),
         proofUrl: editProofUrl.trim() || null,
         status: editStatus,
         reviewerNote: editNote.trim() || null,
       }).unwrap();
-      setNoteDrafts((prev) => {
-        const next = { ...prev };
-        delete next[editingEntry.id];
-        return next;
-      });
       setEditingEntry(null);
+      setActionSuccess("Entry updated successfully.");
     } catch (err) {
-      setEditError(extractErrorMessage(err, "Failed to save edited logbook entry."));
+      setEditError(extractErrorMessage(err));
     } finally {
       setIsEditSaving(false);
     }
   };
 
-  const entries: LogbookEntry[] = data?.entries || [];
-
-  const counts = useMemo(() => {
-    const out = { total: entries.length, submitted: 0, verified: 0, needsRevision: 0 };
-    for (const e of entries) {
-      if (e.status === "SUBMITTED") out.submitted += 1;
-      else if (e.status === "VERIFIED") out.verified += 1;
-      else if (e.status === "NEEDS_REVISION") out.needsRevision += 1;
-    }
-    return out;
-  }, [entries]);
-
-  const handleReviewAction = async (
-    entry: LogbookEntry,
-    nextStatus: "VERIFIED" | "NEEDS_REVISION"
-  ) => {
-    setActionError(null);
-    setSavingId(entry.id);
-    try {
-      const note = (noteDrafts[entry.id] ?? entry.reviewerNote ?? "").trim();
-      await verifyEntry({
-        id: entry.id,
-        status: nextStatus,
-        reviewerNote: note || null,
-      }).unwrap();
-    } catch (err) {
-      setActionError(extractErrorMessage(err, "Failed to update logbook entry status."));
-    } finally {
-      setSavingId(null);
-    }
-  };
+  const totalPending = batchGroups.reduce((s, b) => s + b.toVerifyCount, 0);
+  const totalVerified = batchGroups.reduce((s, b) => s + b.verifiedCount, 0);
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-5 min-w-0">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
-            <BookOpenCheck className="w-5 h-5 text-sky-500" />
-            <span>Logbook Review</span>
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Verify student weekly logbook hours toward the 120-hour NEP requirement or request revisions.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          {activeBatch && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedBatchId(null);
+                setSearchQuery("");
+                setExpandedStudents({});
+              }}
+              className="mt-0.5 p-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-600 dark:text-zinc-300 cursor-pointer"
+              aria-label="Back to batches"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div>
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+              <BookOpenCheck className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+              <span>{activeBatch ? activeBatch.name : "Logbook Review"}</span>
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mt-0.5">
+              {activeBatch
+                ? `${activeBatch.subtitle} · ${activeBatch.studentCount} students`
+                : `Select a batch to review students one by one, verify hours, or export Excel & PDF reports.`}
+            </p>
+          </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer self-start sm:self-auto"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
-          <span>Refresh</span>
-        </button>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-3">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          aria-label="Filter by status"
-          className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-700 dark:text-slate-200"
-        >
-          <option value="">All statuses</option>
-          <option value="SUBMITTED">Submitted</option>
-          <option value="NEEDS_REVISION">Needs Revision</option>
-          <option value="VERIFIED">Verified</option>
-          <option value="DRAFT">Draft</option>
-        </select>
-
-        <input
-          type="text"
-          value={pathwayFilter}
-          onChange={(e) => setPathwayFilter(e.target.value)}
-          placeholder="Filter by pathwayId..."
-          aria-label="Filter by pathwayId"
-          className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-white min-w-[180px]"
-        />
-
-        <input
-          type="text"
-          value={userIdFilter}
-          onChange={(e) => setUserIdFilter(e.target.value)}
-          placeholder="Filter by userId..."
-          aria-label="Filter by userId"
-          className="px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1120] text-slate-900 dark:text-white min-w-[180px]"
-        />
-
-        {(statusFilter || pathwayFilter || userIdFilter) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {activeBatch && (
+            <button
+              type="button"
+              disabled={exportingBatchId === activeBatch.id}
+              onClick={() => handleExportBatchExcel(activeBatch.id, activeBatch.name)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {exportingBatchId === activeBatch.id ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+              )}
+              <span>Export Batch Excel</span>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => {
-              setStatusFilter("");
-              setPathwayFilter("");
-              setUserIdFilter("");
-            }}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-slate-50 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Clear</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
           </button>
-        )}
-
-        <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span>
-            Showing <strong className="text-slate-900 dark:text-white">{counts.total}</strong>
-          </span>
-          <span>·</span>
-          <span className="text-sky-600 dark:text-sky-400 font-semibold">
-            {counts.submitted} submitted
-          </span>
-          <span>·</span>
-          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-            {counts.verified} verified
-          </span>
-          <span>·</span>
-          <span className="text-amber-600 dark:text-amber-400 font-semibold">
-            {counts.needsRevision} revision
-          </span>
         </div>
       </div>
 
-      {(error || actionError) && (
-        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-700 dark:text-rose-300">
-          {actionError || extractErrorMessage(error, "Could not load logbook review entries.")}
+      {/* Feedback Alerts */}
+      {actionError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/30 dark:border-rose-900/60 px-4 py-2.5 text-xs font-medium text-rose-700 dark:text-rose-300 flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+      {actionSuccess && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-900/60 px-4 py-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+          <span>{actionSuccess}</span>
+          <button type="button" onClick={() => setActionSuccess(null)} className="cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Review Table */}
-      <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden shadow-2xs">
-        {isLoading ? (
-          <div className="p-8 text-sm text-slate-400 flex items-center gap-2">
-            <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
-            <span>Loading logbook entries...</span>
+      {isLoading ? (
+        <div className="bg-white dark:bg-[#0E0E11] border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+          <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+          Loading batches &amp; logbooks...
+        </div>
+      ) : error ? (
+        <div className="bg-white dark:bg-[#0E0E11] border border-rose-200 dark:border-rose-900/60 rounded-2xl p-8 text-center text-sm text-rose-600">
+          {extractErrorMessage(error)}
+        </div>
+      ) : !activeBatch ? (
+        /* LEVEL 1: BATCH CARDS OVERVIEW */
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
+            <span className="px-3 py-1.5 rounded-full bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200">
+              {batchGroups.length} Batch{batchGroups.length === 1 ? "" : "es"}
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-sky-50 dark:bg-sky-500/15 border border-sky-200/70 dark:border-sky-500/30 text-sky-700 dark:text-sky-300">
+              {totalPending} To Verify
+            </span>
+            <span className="px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/70 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300">
+              {totalVerified} Verified
+            </span>
           </div>
-        ) : entries.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500 dark:text-slate-400 space-y-2">
-            <BookOpenCheck className="w-7 h-7 text-slate-300 dark:text-slate-600 mx-auto" />
-            <p>No logbook entries match the selected filters.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Pathway &amp; Week</th>
-                  <th className="py-3 px-4">Summary &amp; Proof</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 min-w-[280px]">Reviewer Note &amp; Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
-                {entries.map((entry) => {
-                  const badge = STATUS_BADGE[entry.status] || STATUS_BADGE.DRAFT;
-                  const BadgeIcon = badge.icon;
-                  const isSaving = savingId === entry.id;
 
-                  return (
-                    <tr
-                      key={entry.id}
-                      className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+          {batchGroups.length === 0 ? (
+            <div className="bg-white dark:bg-[#0E0E11] border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-12 text-center space-y-2">
+              <Layers className="w-9 h-9 text-slate-300 dark:text-zinc-600 mx-auto" />
+              <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">
+                No batches or logbook entries yet
+              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Assigned batches and student submissions will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {batchGroups.map((batch) => {
+                const pct =
+                  batch.totalHours > 0
+                    ? Math.min(100, Math.round((batch.verifiedHours / batch.totalHours) * 100))
+                    : 0;
+                return (
+                  <div
+                    key={batch.id}
+                    className="group bg-white dark:bg-[#0E0E11] border border-slate-200/80 dark:border-zinc-800 hover:border-indigo-300 dark:hover:border-indigo-500/40 rounded-2xl p-5 shadow-xs transition-all flex flex-col justify-between gap-4"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedBatchId(batch.id);
+                        setStudentTab(batch.toVerifyCount > 0 ? "TO_VERIFY" : "ALL");
+                      }}
+                      className="text-left space-y-3 cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 whitespace-nowrap">
-                        <p className="font-semibold text-slate-900 dark:text-white">
-                          {entry.studentName || "Student"}
-                        </p>
-                        {entry.studentPhone && (
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {entry.studentPhone}
-                          </p>
-                        )}
-                        <p className="text-[11px] font-mono text-slate-400 mt-1">
-                          {entry.userId}
-                        </p>
-                      </td>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                            <Layers className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                              {batch.name}
+                            </h2>
+                            <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate mt-0.5">
+                              {batch.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-800 text-[11px] font-semibold text-slate-600 dark:text-zinc-300 shrink-0">
+                          <Users className="w-3 h-3" />
+                          {batch.studentCount}
+                        </span>
+                      </div>
 
-                      <td className="py-3.5 px-4 min-w-[180px]">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
-                          {entry.pathwayTitle || entry.pathwayId}
-                        </p>
-                        <p className="text-xs font-mono text-slate-400">{entry.pathwayId}</p>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-2">
-                          <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900">
-                            W{entry.weekNumber}
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+                        <span className="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300">
+                          {batch.toVerifyCount} to verify
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                          {batch.verifiedCount} verified
+                        </span>
+                        {batch.revisionCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            {batch.revisionCount} revision
                           </span>
-                          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                            {entry.entryDate.slice(0, 10)}
-                          </span>
-                          <span className="text-xs font-bold text-sky-600 dark:text-sky-400">
-                            {entry.hoursCompleted}h
+                        )}
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                          <span>Verification progress</span>
+                          <span>
+                            {batch.verifiedHours}h / {batch.totalHours}h logged ({pct}%)
                           </span>
                         </div>
-                      </td>
+                        <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    </button>
 
-                      <td className="py-3.5 px-4 min-w-[240px] max-w-md space-y-2">
-                        <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap">
-                          {entry.summary}
-                        </p>
-                        {entry.proofUrl && (
-                          <a
-                            href={entry.proofUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:underline break-all"
-                          >
-                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                            <span>Proof link</span>
-                          </a>
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-zinc-800/80">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedBatchId(batch.id);
+                          setStudentTab(batch.toVerifyCount > 0 ? "TO_VERIFY" : "ALL");
+                        }}
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                      >
+                        Review Students →
+                      </button>
+                      <button
+                        type="button"
+                        disabled={exportingBatchId === batch.id}
+                        onClick={() => handleExportBatchExcel(batch.id, batch.name)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 cursor-pointer disabled:opacity-60"
+                      >
+                        {exportingBatchId === batch.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <FileSpreadsheet className="w-3 h-3" />
                         )}
-                      </td>
+                        Excel (.xlsx)
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* LEVEL 2: STUDENT-WISE ACCORDION VIEW (NO REPEATED ROWS) */
+        <div className="space-y-4">
+          {/* Tabs + Search */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  {
+                    key: "TO_VERIFY" as StudentTab,
+                    label: "To Verify",
+                    count: activeBatch.students.filter((s) => s.toVerifyCount > 0).length,
+                  },
+                  {
+                    key: "VERIFIED" as StudentTab,
+                    label: "Verified",
+                    count: activeBatch.students.filter((s) => s.verifiedCount > 0).length,
+                  },
+                  {
+                    key: "NEEDS_REVISION" as StudentTab,
+                    label: "Revision",
+                    count: activeBatch.students.filter((s) => s.revisionCount > 0).length,
+                  },
+                  {
+                    key: "ALL" as StudentTab,
+                    label: "All Students",
+                    count: activeBatch.students.length,
+                  },
+                ]
+              ).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setStudentTab(tab.key)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    studentTab === tab.key
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                      studentTab === tab.key
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
 
-                      <td className="py-3.5 px-4 whitespace-nowrap space-y-1.5">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${badge.className}`}
-                        >
-                          <BadgeIcon className="w-3.5 h-3.5" />
-                          <span>{badge.label}</span>
-                        </span>
-                        {entry.verifiedAt && (
-                          <p className="text-[11px] text-slate-400">
-                            {entry.verifierName ? `${entry.verifierName} · ` : ""}
-                            {formatDateTime(entry.verifiedAt)}
+            <div className="relative min-w-[220px] sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student..."
+                className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+              />
+            </div>
+          </div>
+
+          {/* Student List */}
+          {visibleStudents.length === 0 ? (
+            <div className="bg-white dark:bg-[#0E0E11] border border-slate-200/80 dark:border-zinc-800 rounded-2xl p-10 text-center space-y-1.5">
+              <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
+              <p className="text-sm font-bold text-slate-700 dark:text-zinc-300">
+                No students in this filter
+              </p>
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Switch to another tab or clear your search.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {visibleStudents.map((sg) => {
+                const isExpanded = Boolean(expandedStudents[sg.userId]);
+                const shownEntries = filterEntriesForTab(sg.entries);
+                const pct = Math.min(100, Math.round((sg.verifiedHours / 120) * 100));
+
+                return (
+                  <div
+                    key={sg.userId}
+                    className="bg-white dark:bg-[#0E0E11] border border-slate-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs"
+                  >
+                    {/* Single Student Header Row */}
+                    <div className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <div className="w-9 h-9 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 font-bold text-sm flex items-center justify-center shrink-0">
+                          {sg.studentName.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-slate-900 dark:text-white">
+                              {sg.studentName}
+                            </p>
+                            {sg.toVerifyCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300 text-[10px] font-bold">
+                                {sg.toVerifyCount} to verify
+                              </span>
+                            )}
+                            {sg.verifiedCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 text-[10px] font-bold">
+                                {sg.verifiedCount} verified
+                              </span>
+                            )}
+                            {sg.revisionCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 text-[10px] font-bold">
+                                {sg.revisionCount} revision
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                            {sg.studentPhone ? `${sg.studentPhone} · ` : ""}
+                            {sg.pathwayTitle} ·{" "}
+                            <strong className="text-slate-700 dark:text-zinc-200">
+                              {sg.verifiedHours}h verified
+                            </strong>{" "}
+                            / {sg.totalHours}h logged ({pct}% of 120h)
                           </p>
-                        )}
-                      </td>
+                        </div>
+                      </div>
 
-                      <td className="py-3.5 px-4 space-y-2">
-                        <textarea
-                          rows={2}
-                          value={noteDrafts[entry.id] ?? entry.reviewerNote ?? ""}
-                          onChange={(e) =>
-                            setNoteDrafts((prev) => ({
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {sg.toVerifyCount > 0 && (
+                          <button
+                            type="button"
+                            disabled={savingId === `bulk-${sg.userId}`}
+                            onClick={() => handleVerifyAllForStudent(sg)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                          >
+                            {savingId === `bulk-${sg.userId}` ? (
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                            ) : (
+                              <CheckCheck className="w-3.5 h-3.5" />
+                            )}
+                            Verify All ({sg.toVerifyCount})
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={downloadingPdfUserId === sg.userId}
+                          onClick={() => handleDownloadStudentPdf(sg)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 cursor-pointer disabled:opacity-60"
+                        >
+                          {downloadingPdfUserId === sg.userId ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Download className="w-3.5 h-3.5" />
+                          )}
+                          PDF
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedStudents((prev) => ({
                               ...prev,
-                              [entry.id]: e.target.value,
+                              [sg.userId]: !prev[sg.userId],
                             }))
                           }
-                          placeholder="Optional reviewer note (feedback for student)..."
-                          className="w-full px-3 py-1.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-sky-500"
-                        />
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => openEditModal(entry)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 disabled:opacity-50 cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs font-semibold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                        >
+                          {isExpanded ? (
+                            <>
+                              Hide <ChevronUp className="w-3.5 h-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              Entries ({shownEntries.length}) <ChevronDown className="w-3.5 h-3.5" />
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
 
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => handleReviewAction(entry, "NEEDS_REVISION")}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 disabled:opacity-50 cursor-pointer"
-                          >
-                            {isSaving ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <AlertCircle className="w-3.5 h-3.5" />
-                            )}
-                            <span>Request Revision</span>
-                          </button>
+                    {/* Expanded Student Entries */}
+                    {isExpanded && (
+                      <div className="border-t border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-950/50 divide-y divide-slate-200/70 dark:divide-zinc-800/80">
+                        {shownEntries.map((entry) => {
+                          const badge = STATUS_BADGE[entry.status];
+                          const BadgeIcon = badge.icon;
+                          const partMeta =
+                            PART_BADGE[(entry.activityType || "PRACTICAL") as LogbookActivityType] ||
+                            PART_BADGE.PRACTICAL;
+                          const isSaving = savingId === entry.id;
+                          return (
+                            <div
+                              key={entry.id}
+                              className="p-4 flex flex-col lg:flex-row lg:items-start justify-between gap-4 text-xs"
+                            >
+                              <div className="space-y-1.5 min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="px-2 py-0.5 rounded bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[10px] font-bold">
+                                    W{entry.weekNumber}
+                                  </span>
+                                  <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${partMeta.className}`}>
+                                    {partMeta.label}
+                                  </span>
+                                  <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.className}`}>
+                                    <BadgeIcon className="w-3 h-3" />
+                                    {badge.label}
+                                  </span>
+                                  <span className="text-slate-500 tabular-nums">
+                                    {entry.entryDate.slice(0, 10)} ·{" "}
+                                    <strong className="text-indigo-600 dark:text-indigo-400">
+                                      {entry.hoursCompleted}h
+                                    </strong>
+                                  </span>
+                                </div>
+                                {entry.title && (
+                                  <p className="font-bold text-slate-900 dark:text-white">
+                                    {entry.title}
+                                  </p>
+                                )}
+                                <p className="text-slate-700 dark:text-zinc-300 leading-relaxed whitespace-pre-wrap">
+                                  {entry.summary}
+                                </p>
+                                {entry.learningOutcome && (
+                                  <p className="text-slate-500 dark:text-zinc-400">
+                                    <strong className="text-slate-700 dark:text-zinc-300">Outcome:</strong>{" "}
+                                    {entry.learningOutcome}
+                                  </p>
+                                )}
+                                {entry.proofUrl && (
+                                  <a
+                                    href={entry.proofUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                                  >
+                                    <ExternalLink className="w-3 h-3" /> View Proof
+                                  </a>
+                                )}
+                              </div>
 
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={() => handleReviewAction(entry, "VERIFIED")}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50 cursor-pointer"
-                          >
-                            {isSaving ? (
-                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            )}
-                            <span>Verify</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                              <div className="w-full lg:w-64 space-y-2 shrink-0">
+                                <textarea
+                                  rows={2}
+                                  value={noteDrafts[entry.id] ?? entry.reviewerNote ?? ""}
+                                  onChange={(e) =>
+                                    setNoteDrafts((prev) => ({
+                                      ...prev,
+                                      [entry.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="Optional feedback note..."
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs text-slate-900 dark:text-zinc-100 resize-none"
+                                />
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(entry)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                                  >
+                                    <Pencil className="w-3 h-3" /> Edit
+                                  </button>
+                                  {entry.status !== "NEEDS_REVISION" && (
+                                    <button
+                                      type="button"
+                                      disabled={isSaving}
+                                      onClick={() => handleAction(entry, "NEEDS_REVISION")}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                    >
+                                      <RotateCcw className="w-3 h-3" /> Revision
+                                    </button>
+                                  )}
+                                  {entry.status !== "VERIFIED" && (
+                                    <button
+                                      type="button"
+                                      disabled={isSaving}
+                                      onClick={() => handleAction(entry, "VERIFIED")}
+                                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                                    >
+                                      {isSaving ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : (
+                                        <CheckCircle2 className="w-3 h-3" />
+                                      )}
+                                      Verify
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
-      {/* Admin Edit Modal */}
+      {/* Edit Entry Modal */}
       {editingEntry && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="edit-logbook-title"
+          onClick={() => !isEditSaving && setEditingEntry(null)}
         >
-          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-              <div>
-                <h2
-                  id="edit-logbook-title"
-                  className="text-base font-bold text-slate-900 dark:text-white"
-                >
-                  Edit Logbook Entry
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {editingEntry.studentName || editingEntry.userId} ·{" "}
-                  {editingEntry.pathwayTitle || editingEntry.pathwayId}
-                </p>
-              </div>
+          <form
+            onSubmit={handleSaveEdit}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Edit Logbook Entry
+              </h3>
               <button
                 type="button"
-                onClick={closeEditModal}
-                disabled={isEditSaving}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Close modal"
+                onClick={() => setEditingEntry(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <form onSubmit={handleAdminEditSubmit} className="p-5 space-y-4">
-              {editError && (
-                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-xs font-semibold text-rose-700 dark:text-rose-300">
-                  {editError}
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Week #
-                  </span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={52}
-                    required
-                    value={editWeek}
-                    onChange={(e) => setEditWeek(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
+            {editError && (
+              <p className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/30 p-2.5 rounded-lg">
+                {editError}
+              </p>
+            )}
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Week
                 </label>
-
-                <label className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Entry Date
-                  </span>
-                  <input
-                    type="date"
-                    required
-                    value={editDate}
-                    onChange={(e) => setEditDate(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
-                </label>
-
-                <label className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Hours
-                  </span>
-                  <input
-                    type="number"
-                    min={0.25}
-                    max={168}
-                    step={0.25}
-                    required
-                    value={editHours}
-                    onChange={(e) => setEditHours(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
-                </label>
-              </div>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Work &amp; Learning Summary
-                </span>
-                <textarea
-                  rows={4}
-                  required
-                  value={editSummary}
-                  onChange={(e) => setEditSummary(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+                <input
+                  type="number"
+                  min={1}
+                  max={52}
+                  value={editWeek}
+                  onChange={(e) => setEditWeek(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
                 />
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Proof URL (optional)
-                  </span>
-                  <input
-                    type="url"
-                    value={editProofUrl}
-                    onChange={(e) => setEditProofUrl(e.target.value)}
-                    placeholder="https://..."
-                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
-                </label>
-
-                <label className="space-y-1">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Status
-                  </span>
-                  <select
-                    value={editStatus}
-                    onChange={(e) => setEditStatus(e.target.value as LogbookStatus)}
-                    className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  >
-                    <option value="DRAFT">Draft</option>
-                    <option value="SUBMITTED">Submitted</option>
-                    <option value="NEEDS_REVISION">Needs Revision</option>
-                    <option value="VERIFIED">Verified</option>
-                  </select>
-                </label>
               </div>
-
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  Reviewer Note (optional)
-                </span>
-                <textarea
-                  rows={2}
-                  value={editNote}
-                  onChange={(e) => setEditNote(e.target.value)}
-                  placeholder="Note visible to the student..."
-                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  value={editDate}
+                  onChange={(e) => setEditDate(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
                 />
-              </label>
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={closeEditModal}
-                  disabled={isEditSaving}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isEditSaving}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white disabled:opacity-50 cursor-pointer"
-                >
-                  {isEditSaving ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Save className="w-3.5 h-3.5" />
-                  )}
-                  <span>Save Changes</span>
-                </button>
               </div>
-            </form>
-          </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Hours
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  value={editHours}
+                  onChange={(e) => setEditHours(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                Summary
+              </label>
+              <textarea
+                rows={3}
+                value={editSummary}
+                onChange={(e) => setEditSummary(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Status
+                </label>
+                <select
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value as LogbookStatus)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                >
+                  <option value="DRAFT">Draft</option>
+                  <option value="SUBMITTED">To Verify</option>
+                  <option value="VERIFIED">Verified</option>
+                  <option value="NEEDS_REVISION">Needs Revision</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                  Proof URL
+                </label>
+                <input
+                  type="url"
+                  value={editProofUrl}
+                  onChange={(e) => setEditProofUrl(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-slate-600 dark:text-zinc-400">
+                Reviewer Note
+              </label>
+              <input
+                type="text"
+                value={editNote}
+                onChange={(e) => setEditNote(e.target.value)}
+                className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-950 text-xs"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingEntry(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-700 text-xs font-semibold cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isEditSaving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {isEditSaving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

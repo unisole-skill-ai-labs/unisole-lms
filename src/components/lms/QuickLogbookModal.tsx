@@ -194,7 +194,7 @@ export const QuickLogbookModal: React.FC<QuickLogbookModalProps> = ({
                 Update Internship Logbook
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                Record your Theory, Practical, or Field Work — reflects directly in your official HPU Logbook
+                Record your Theory, Practical, or Field Work — reflects directly in your official Logbook
               </p>
             </div>
           </div>
@@ -355,19 +355,6 @@ export const QuickLogbookModal: React.FC<QuickLogbookModalProps> = ({
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-xs text-slate-900 dark:text-white"
                 />
               </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-700 dark:text-zinc-300">
-                Location / Mode (optional)
-              </label>
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="e.g., UNISOLE Live Lab / Field Site"
-                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-950 text-xs text-slate-900 dark:text-white"
-              />
             </div>
           </div>
 

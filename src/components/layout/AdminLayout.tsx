@@ -26,10 +26,11 @@ import {
   FileText,
   GraduationCap,
   Search,
+  Megaphone,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
-import { useGetAdminSummaryLiteQuery } from "../../store/apiSlice";
+import { useGetAdminSummaryLiteQuery, useGetAdminNoticesInboxQuery } from "../../store/apiSlice";
 
 export default function AdminLayout() {
   const { user } = useSelector((state: any) => state.auth);
@@ -77,6 +78,11 @@ export default function AdminLayout() {
   });
   const toReviewCount = Number(summaryLiteRes?.data?.toReview || 0);
 
+  const { data: noticesInboxRes } = useGetAdminNoticesInboxQuery(undefined, {
+    pollingInterval: 60000,
+  });
+  const unreadNoticesCount = Number(noticesInboxRes?.unreadCount || 0);
+
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [location.pathname]);
@@ -104,6 +110,13 @@ export default function AdminLayout() {
 
   const primaryItems = [
     { name: "Dashboard", path: "/admin", icon: LayoutDashboard, end: true },
+    {
+      name: "Notices",
+      path: "/admin/notices",
+      icon: Megaphone,
+      end: false,
+      badge: unreadNoticesCount > 0 ? unreadNoticesCount : undefined,
+    },
     ...(canViewCourses
       ? [{ name: "Courses", path: "/admin/courses", icon: BookOpen, end: false }]
       : []),

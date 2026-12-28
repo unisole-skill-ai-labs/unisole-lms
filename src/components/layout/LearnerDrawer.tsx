@@ -263,7 +263,7 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
     },
     {
       id: "support",
-      name: "Support",
+      name: "Ask Mentor",
       icon: HelpCircle,
       to: "/support",
       badge: null,
@@ -542,7 +542,7 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
       {/* Confirmation Modal: Sign Out (D1) */}
       {confirmSignOut && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[1px]"
           onClick={() => setConfirmSignOut(false)}
         >
           <div

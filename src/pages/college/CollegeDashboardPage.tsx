@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import {
   BookOpenCheck,
@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  API_BASE_URL,
   useGetCollegeBatchesQuery,
   useGetCollegeCollegesQuery,
   useGetCollegeFacultyQuery,
@@ -52,6 +53,9 @@ function exportCsv(filename: string, headers: string[], rows: Array<Array<string
 export default function CollegeDashboardPage() {
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const token = useSelector((state: any) => state?.auth?.token as string | undefined);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
+  const [downloadingPdfId, setDownloadingPdfId] = useState<string | null>(null);
 
   const [tab, setTab] = useState<Tab>("students");
   const [selectedCollegeId, setSelectedCollegeId] = useState<string>("");
@@ -333,14 +337,46 @@ export default function CollegeDashboardPage() {
                   className="w-full pl-8 pr-3 py-2 rounded-xl text-xs bg-white dark:bg-[#0B1120] border border-slate-200 dark:border-slate-800"
                 />
               </div>
-              <button
-                type="button"
-                onClick={handleExportStudents}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-sky-600 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={exportingXlsx}
+                  onClick={async () => {
+                    setExportingXlsx(true);
+                    setActionError(null);
+                    try {
+                      const qs = selectedCollegeId ? `?collegeId=${encodeURIComponent(selectedCollegeId)}` : "";
+                      const res = await fetch(`${API_BASE_URL}/api/college/reports/export-xlsx${qs}`, {
+                        headers: token ? { Authorization: `Bearer ${token}` } : {},
+                      });
+                      if (!res.ok) throw new Error(`Excel export failed (${res.status})`);
+                      const blob = await res.blob();
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "college_batch_report.xlsx";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                    } catch (err) {
+                      setActionError(extractErrorMessage(err));
+                    } finally {
+                      setExportingXlsx(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-60"
+                >
+                  {exportingXlsx ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+                  <span>Export Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportStudents}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-sky-600 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Export CSV</span>
+                </button>
+              </div>
             </div>
 
             <div className="bg-white dark:bg-[#0B1120] border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-x-auto">
@@ -354,13 +390,14 @@ export default function CollegeDashboardPage() {
                     <th className="py-3 px-4">Hours (Verified/Total)</th>
                     <th className="py-3 px-4">Report / Marks</th>
                     <th className="py-3 px-4">Cert</th>
+                    <th className="py-3 px-4 text-right">Logbook PDF</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {studentsLoading ? (
-                    <tr><td colSpan={7} className="p-6 text-slate-400">Loading students...</td></tr>
+                    <tr><td colSpan={8} className="p-6 text-slate-400">Loading students...</td></tr>
                   ) : (studentsData?.students || []).length === 0 ? (
-                    <tr><td colSpan={7} className="p-6 text-slate-500 text-center">No students found in your scope.</td></tr>
+                    <tr><td colSpan={8} className="p-6 text-slate-500 text-center">No students found in your scope.</td></tr>
                   ) : (
                     (studentsData?.students || []).map((s) => (
                       <tr key={s.userId}>
@@ -392,6 +429,43 @@ export default function CollegeDashboardPage() {
                           {s.reportStatus || "—"} {s.totalMarks !== null ? `· ${s.totalMarks}/100` : ""}
                         </td>
                         <td className="py-3 px-4 font-mono">{s.certificateNumber || "—"}</td>
+                        <td className="py-3 px-4 text-right">
+                          <button
+                            type="button"
+                            disabled={downloadingPdfId === s.userId}
+                            onClick={async () => {
+                              setDownloadingPdfId(s.userId);
+                              setActionError(null);
+                              try {
+                                const params = new URLSearchParams({ studentId: s.userId });
+                                if (selectedCollegeId) params.set("collegeId", selectedCollegeId);
+                                const res = await fetch(`${API_BASE_URL}/api/college/logbooks/export-pdf?${params.toString()}`, {
+                                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                                });
+                                if (!res.ok) throw new Error(`PDF download failed (${res.status})`);
+                                const blob = await res.blob();
+                                const url = URL.createObjectURL(blob);
+                                const a = document.createElement("a");
+                                a.href = url;
+                                a.download = `${(s.universityRollNumber || s.name || "student").replace(/[^a-zA-Z0-9_-]+/g, "_")}_NEP_Logbook.pdf`;
+                                a.click();
+                                URL.revokeObjectURL(url);
+                              } catch (err) {
+                                setActionError(extractErrorMessage(err));
+                              } finally {
+                                setDownloadingPdfId(null);
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 cursor-pointer disabled:opacity-50"
+                          >
+                            {downloadingPdfId === s.userId ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Download className="w-3 h-3" />
+                            )}
+                            PDF
+                          </button>
+                        </td>
                       </tr>
                     ))
                   )}

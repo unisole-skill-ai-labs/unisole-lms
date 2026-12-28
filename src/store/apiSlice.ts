@@ -85,6 +85,8 @@ export const apiSlice = createApi({
     "LessonAiGeneration",
     "Attendance",
     "Notifications",
+    "Notices",
+    "Doubts",
     "Logbook",
     "Batches",
     "Reports",
@@ -865,6 +867,142 @@ export const apiSlice = createApi({
         method: "POST",
       }),
       invalidatesTags: ["Notifications"],
+    }),
+
+    // Notices (Role-based Broadcasts: Admin/PM -> CM/Mentor/Student, CM -> Mentor/Student, Mentor -> Student)
+    getAdminNoticesMeta: builder.query<{
+      allowedTargetRoles: Array<"COURSE_MANAGER" | "MENTOR" | "STUDENT">;
+      canSend: boolean;
+      senderRole: string;
+    }, void>({
+      query: () => "/api/admin/notices/meta",
+      providesTags: ["Notices"],
+    }),
+    getAdminNoticesInbox: builder.query<{
+      notices: NoticeItem[];
+      unreadCount: number;
+    }, void>({
+      query: () => "/api/admin/notices/inbox",
+      providesTags: ["Notices"],
+    }),
+    getAdminNoticesSent: builder.query<{
+      notices: SentNoticeItem[];
+      canViewAll: boolean;
+    }, { scope?: "mine" | "all" } | void>({
+      query: (arg) =>
+        arg && arg.scope === "all"
+          ? "/api/admin/notices/sent?scope=all"
+          : "/api/admin/notices/sent",
+      providesTags: ["Notices"],
+    }),
+    createAdminNotice: builder.mutation<
+      { success: boolean; data: SentNoticeItem },
+      {
+        title: string;
+        body: string;
+        priority: "NORMAL" | "IMPORTANT" | "URGENT";
+        targetRoles: Array<"COURSE_MANAGER" | "MENTOR" | "STUDENT">;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/admin/notices",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAdminNoticeRead: builder.mutation<any, string>({
+      query: (id) => ({
+        url: `/api/admin/notices/${encodeURIComponent(id)}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAllAdminNoticesRead: builder.mutation<{ updated: number }, void>({
+      query: () => ({
+        url: "/api/admin/notices/read-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    deleteAdminNotice: builder.mutation<{ deleted: boolean; id: string }, string>({
+      query: (id) => ({
+        url: `/api/admin/notices/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    getLmsNotices: builder.query<{
+      notices: NoticeItem[];
+      unreadCount: number;
+    }, void>({
+      query: () => "/api/lms/notices",
+      providesTags: ["Notices"],
+    }),
+    markLmsNoticeRead: builder.mutation<any, string>({
+      query: (id) => ({
+        url: `/api/lms/notices/${encodeURIComponent(id)}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAllLmsNoticesRead: builder.mutation<{ updated: number }, void>({
+      query: () => ({
+        url: "/api/lms/notices/read-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    getMyDoubts: builder.query<
+      {
+        doubts: Array<{
+          id: string;
+          lessonId: string;
+          lessonTitle: string | null;
+          courseId: string | null;
+          questionNumbers: number[];
+          doubtText: string;
+          status: string;
+          adminReply: string | null;
+          resolvedAt: string | null;
+          createdAt: string;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/doubts",
+      providesTags: ["Doubts"],
+    }),
+    createMyDoubt: builder.mutation<
+      { doubt: any },
+      { topic?: string; doubtText: string; courseId?: string | null }
+    >({
+      query: (body) => ({
+        url: "/api/lms/doubts",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Doubts"],
+    }),
+    getLogbookChecklist: builder.query<
+      {
+        items: Array<{
+          itemNumber: number;
+          key: string;
+          title: string;
+          reviewedBy: string;
+          status: "APPROVED" | "IN_PROGRESS" | "NOT_STARTED";
+        }>;
+        approvedCount: number;
+        totalCount: number;
+      },
+      string | void
+    >({
+      query: (pathwayId) =>
+        pathwayId
+          ? `/api/lms/logbook/checklist?pathwayId=${encodeURIComponent(pathwayId)}`
+          : "/api/lms/logbook/checklist",
+      providesTags: ["Logbook", "Reports", "Certificates"],
     }),
 
     // Mentorship Allocation Endpoints
@@ -2030,6 +2168,35 @@ export interface CollegeFacultyUser {
 
 export type InternshipReportStatus = "DRAFT" | "SUBMITTED" | "NEEDS_REVISION" | "APPROVED";
 
+export interface NoticeItem {
+  id: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  senderDesignation: string | null;
+  title: string;
+  body: string;
+  priority: "NORMAL" | "IMPORTANT" | "URGENT";
+  targetRoles: string[];
+  createdAt: string;
+  isRead: boolean;
+  readAt: string | null;
+}
+
+export interface SentNoticeItem {
+  id: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  senderDesignation: string | null;
+  title: string;
+  body: string;
+  priority: "NORMAL" | "IMPORTANT" | "URGENT";
+  targetRoles: string[];
+  createdAt: string;
+  readCount: number;
+}
+
 export interface HpuReportTemplate {
   notificationRef: string;
   credits: number;
@@ -2356,4 +2523,17 @@ export const {
   useGetCertificateNepBatchesQuery,
   useBatchGenerateNepCertificatesMutation,
   useGetInternshipEligibilityQuery,
+  useGetAdminNoticesMetaQuery,
+  useGetAdminNoticesInboxQuery,
+  useGetAdminNoticesSentQuery,
+  useCreateAdminNoticeMutation,
+  useMarkAdminNoticeReadMutation,
+  useMarkAllAdminNoticesReadMutation,
+  useDeleteAdminNoticeMutation,
+  useGetLmsNoticesQuery,
+  useMarkLmsNoticeReadMutation,
+  useMarkAllLmsNoticesReadMutation,
+  useGetLogbookChecklistQuery,
+  useGetMyDoubtsQuery,
+  useCreateMyDoubtMutation,
 } = apiSlice;
