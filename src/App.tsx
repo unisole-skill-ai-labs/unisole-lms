@@ -42,6 +42,7 @@ const AdminDoubtsPage = lazy(() => import("./pages/admin/AdminDoubtsPage"));
 const AdminLogbookPage = lazy(routeLoaders.adminLogbook);
 const AdminBatchesPage = lazy(() => import("./pages/admin/AdminBatchesPage"));
 const AdminReportsPage = lazy(() => import("./pages/admin/AdminReportsPage"));
+const AdminNoticesPage = lazy(() => import("./pages/admin/AdminNoticesPage"));
 const ReportPage = lazy(() => import("./pages/ReportPage"));
 const CollegeLoginPage = lazy(() => import("./pages/college/CollegeLoginPage"));
 const CollegeDashboardPage = lazy(() => import("./pages/college/CollegeDashboardPage"));
@@ -165,6 +166,7 @@ export default function App() {
         <Route path="logbook" element={<AdminLogbookPage />} />
         <Route path="batches" element={<AdminBatchesPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
+        <Route path="notices" element={<AdminNoticesPage />} />
       </Route>
 
       {/* Dedicated Full-Bleed Split-Screen Auth Pages */}
