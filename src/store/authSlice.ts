@@ -76,6 +76,7 @@ const authSlice = createSlice({
           identifyUser(state.user.id, {
             $name: state.user.name,
             $email: state.user.email,
+            $phone: state.user.phone,
             role: state.user.role,
             college: state.user.collegeName,
             branch: state.user.branch,
