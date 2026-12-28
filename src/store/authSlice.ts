@@ -1,4 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { identifyUser, resetUser } from "../lib/analytics";
 
 const TOKEN_KEY = "unisole-app:token";
 const REFRESH_TOKEN_KEY = "unisole-app:refreshToken";
@@ -71,6 +72,15 @@ const authSlice = createSlice({
           ? { ...resolvedUser, isImpersonation: true, act: decodedUser?.act || resolvedUser?.act || null }
           : { ...(state.user || {}), ...resolvedUser };
         localStorage.setItem(USER_KEY, JSON.stringify(state.user));
+        if (!isImpersonation && state.user?.id) {
+          identifyUser(state.user.id, {
+            $name: state.user.name,
+            $email: state.user.email,
+            role: state.user.role,
+            college: state.user.collegeName,
+            branch: state.user.branch,
+          });
+        }
       }
       state.isAuthenticated = true;
     },
@@ -86,6 +96,7 @@ const authSlice = createSlice({
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(REFRESH_TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
+      resetUser();
     },
   },
 });
