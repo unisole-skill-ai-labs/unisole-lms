@@ -107,6 +107,20 @@ interface BatchGroup {
 
 export default function AdminLogbookPage() {
   const token = useSelector((state: any) => state?.auth?.token as string | undefined);
+  const authUser = useSelector((state: any) => state?.auth?.user);
+  const isMentorOnly = useMemo(() => {
+    const roles = [
+      authUser?.role,
+      ...(Array.isArray(authUser?.roles) ? authUser.roles : []),
+      ...(Array.isArray(authUser?.metadata?.roles) ? authUser.metadata.roles : []),
+    ]
+      .filter(Boolean)
+      .map((r: unknown) => String(r).toUpperCase());
+    const isElevated = roles.some((r) =>
+      ["SUPER_ADMIN", "ADMIN", "PROGRAM_MANAGER"].includes(r)
+    );
+    return roles.includes("MENTOR") && !isElevated;
+  }, [authUser]);
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [studentTab, setStudentTab] = useState<StudentTab>("TO_VERIFY");
   const [searchQuery, setSearchQuery] = useState("");
@@ -456,7 +470,7 @@ export default function AdminLogbookPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {activeBatch && (
+          {activeBatch && !(isMentorOnly && activeBatch.id === "__unassigned__") && (
             <button
               type="button"
               disabled={exportingBatchId === activeBatch.id}
@@ -616,19 +630,21 @@ export default function AdminLogbookPage() {
                       >
                         Review Students →
                       </button>
-                      <button
-                        type="button"
-                        disabled={exportingBatchId === batch.id}
-                        onClick={() => handleExportBatchExcel(batch.id, batch.name)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 cursor-pointer disabled:opacity-60"
-                      >
-                        {exportingBatchId === batch.id ? (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        ) : (
-                          <FileSpreadsheet className="w-3 h-3" />
-                        )}
-                        Excel (.xlsx)
-                      </button>
+                      {!(isMentorOnly && batch.id === "__unassigned__") && (
+                        <button
+                          type="button"
+                          disabled={exportingBatchId === batch.id}
+                          onClick={() => handleExportBatchExcel(batch.id, batch.name)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 dark:hover:bg-emerald-500/20 cursor-pointer disabled:opacity-60"
+                        >
+                          {exportingBatchId === batch.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" />
+                          ) : (
+                            <FileSpreadsheet className="w-3 h-3" />
+                          )}
+                          Excel (.xlsx)
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

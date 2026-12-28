@@ -71,7 +71,8 @@ export default function AdminLayout() {
   const canReviewSubmissions = isAdmin || isMentor;
   const canViewCourses = isAdmin || isProgramManager || isCourseManager;
   const canViewStudents = isAdmin || isMentor;
-  const canViewAttendance = isAdmin || isProgramManager || isCourseManager;
+  const canViewAttendance = isAdmin || isProgramManager || isCourseManager || isMentor;
+  const canViewCertificates = isAdmin || isProgramManager || isCourseManager;
 
   const { data: summaryLiteRes } = useGetAdminSummaryLiteQuery(undefined, {
     skip: !canReviewSubmissions,
@@ -143,7 +144,7 @@ export default function AdminLayout() {
   ];
 
   const nepItems = [
-    ...(canViewStudents
+    ...(canViewStudents || isProgramManager
       ? [{ name: "Batches", path: "/admin/batches", icon: Layers, end: false }]
       : []),
     ...(canReviewSubmissions
@@ -167,6 +168,10 @@ export default function AdminLayout() {
             icon: CalendarCheck,
             end: false,
           },
+        ]
+      : []),
+    ...(canViewCertificates
+      ? [
           {
             name: "Certificates",
             path: "/admin/certificates",

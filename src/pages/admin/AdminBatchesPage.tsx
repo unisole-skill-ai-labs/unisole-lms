@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import {
   Calendar,
   ExternalLink,
@@ -19,6 +20,7 @@ import {
   useCreateAdminBatchMutation,
   useDeleteAdminBatchMutation,
   useGetAdminBatchesQuery,
+  useGetAdminMentorsQuery,
   useGetBatchRosterQuery,
   useGetUnassignedBatchStudentsQuery,
   useRemoveStudentFromBatchMutation,
@@ -49,6 +51,22 @@ const STATUS_BADGE: Record<InternshipBatchStatus, { label: string; className: st
 };
 
 export default function AdminBatchesPage() {
+  const user = useSelector((state: any) => state?.auth?.user);
+  const userRoles: string[] = Array.from(
+    new Set(
+      [
+        user?.role,
+        ...(Array.isArray(user?.roles) ? user.roles : []),
+        ...(Array.isArray(user?.metadata?.roles) ? user.metadata.roles : []),
+      ]
+        .filter(Boolean)
+        .map((r: string) => String(r).toUpperCase())
+    )
+  );
+  const canWriteBatches = userRoles.some((r) =>
+    ["SUPER_ADMIN", "ADMIN", "PROGRAM_MANAGER"].includes(r)
+  );
+
   const [statusFilter, setStatusFilter] = useState<string>("");
   const [pathwayFilter, setPathwayFilter] = useState<string>("");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -99,13 +117,24 @@ export default function AdminBatchesPage() {
     isFetching: rosterFetching,
   } = useGetBatchRosterQuery(rosterBatch?.id || "", { skip: !rosterBatch });
 
+  const { data: mentorsRaw = [] } = useGetAdminMentorsQuery(undefined, {
+    skip: !canWriteBatches,
+  });
+  const mentorsList: Array<{ userId: string; name: string; phone?: string }> = Array.isArray(
+    mentorsRaw
+  )
+    ? mentorsRaw
+    : Array.isArray((mentorsRaw as any)?.mentors)
+    ? (mentorsRaw as any).mentors
+    : [];
+
   const { data: candidateData, isLoading: candidatesLoading } = useGetUnassignedBatchStudentsQuery(
     {
       batchId: rosterBatch?.id,
       search: studentSearch.trim() || undefined,
       limit: 500,
     },
-    { skip: !rosterBatch }
+    { skip: !rosterBatch || !canWriteBatches }
   );
 
   const allCandidates = candidateData?.students || [];
@@ -274,7 +303,9 @@ export default function AdminBatchesPage() {
             <span>Internship Batches</span>
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Organize 40–50 students per batch with assigned mentor, faculty supervisor, schedule, and meeting link.
+            {canWriteBatches
+              ? "Create batches, assign a mentor from Team & Roles, and manage enrolled students."
+              : "Batches assigned to you — view your roster below. Contact an Admin to change assignments."}
           </p>
         </div>
 
@@ -289,14 +320,16 @@ export default function AdminBatchesPage() {
             <span>Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Batch</span>
-          </button>
+          {canWriteBatches && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Batch</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -457,24 +490,28 @@ export default function AdminBatchesPage() {
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-sky-600 dark:hover:bg-sky-700 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>Manage Roster</span>
+                    <span>{canWriteBatches ? "Manage Roster" : "View Students"}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(batch)}
-                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                    aria-label="Edit batch"
-                  >
-                    <Pencil className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteBatch(batch)}
-                    className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-                    aria-label="Delete batch"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
+                  {canWriteBatches && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(batch)}
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                        aria-label="Edit batch"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBatch(batch)}
+                        className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                        aria-label="Delete batch"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -595,14 +632,20 @@ export default function AdminBatchesPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1">
                   <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    External Mentor User ID
+                    Assigned Mentor
                   </span>
-                  <input
+                  <select
                     value={mentorId}
                     onChange={(e) => setMentorId(e.target.value)}
-                    placeholder="Tutor userId"
                     className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white"
-                  />
+                  >
+                    <option value="">Unassigned</option>
+                    {mentorsList.map((m) => (
+                      <option key={m.userId} value={m.userId}>
+                        {m.name} {m.phone ? `(${m.phone})` : ""}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="space-y-1">
@@ -694,7 +737,11 @@ export default function AdminBatchesPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-100 dark:divide-slate-800 flex-1 min-h-0 overflow-hidden">
+            <div
+              className={`grid grid-cols-1 ${
+                canWriteBatches ? "md:grid-cols-2 md:divide-x" : ""
+              } divide-y md:divide-y-0 divide-slate-100 dark:divide-slate-800 flex-1 min-h-0 overflow-hidden`}
+            >
               {/* Left: Assigned Members */}
               <div className="p-4 flex flex-col min-h-0 overflow-hidden">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
@@ -729,22 +776,25 @@ export default function AdminBatchesPage() {
                             </p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          disabled={isRemoving}
-                          onClick={() => handleRemoveMember(m.userId)}
-                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
-                          title="Remove from batch"
-                        >
-                          <UserMinus className="w-3.5 h-3.5" />
-                        </button>
+                        {canWriteBatches && (
+                          <button
+                            type="button"
+                            disabled={isRemoving}
+                            onClick={() => handleRemoveMember(m.userId)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+                            title="Remove from batch"
+                          >
+                            <UserMinus className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     ))
                   )}
                 </div>
               </div>
 
-              {/* Right: Add Unassigned Students */}
+              {/* Right: Add Unassigned Students (Admin / PM only) */}
+              {canWriteBatches && (
               <div className="p-4 flex flex-col min-h-0 overflow-hidden">
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -887,6 +937,7 @@ export default function AdminBatchesPage() {
                   )}
                 </div>
               </div>
+              )}
             </div>
           </div>
         </div>
