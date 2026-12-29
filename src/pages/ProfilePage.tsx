@@ -28,6 +28,7 @@ import {
 import Button from "../components/ui/Button";
 import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
 import ChangePasswordForm from "../components/auth/ChangePasswordForm";
+import { TelegramAlertsCard } from "../components/TelegramAlertsCard";
 
 function EnrolledCourseRow({ item }: { item: any }) {
   const pathway = item.pathway || item;
@@ -521,6 +522,9 @@ export default function ProfilePage() {
           </Button>
         </div>
       )}
+
+      {/* Telegram Alerts Connect / Status Card */}
+      <TelegramAlertsCard allowEditPhone={false} />
 
       {/* Live Class Attendance Analytics */}
       <AttendanceChartsCard />

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import {
   Calendar,
@@ -9,6 +9,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Send,
   Trash2,
   UserMinus,
   UserPlus,
@@ -25,11 +26,13 @@ import {
   useGetUnassignedBatchStudentsQuery,
   useRemoveStudentFromBatchMutation,
   useUpdateAdminBatchMutation,
+  API_BASE_URL,
   type InternshipBatch,
   type InternshipBatchGrouping,
   type InternshipBatchStatus,
 } from "../../store/apiSlice";
 import { extractErrorMessage } from "../../utils/error";
+import NotifyBatchModal from "../../components/admin/NotifyBatchModal";
 
 const STATUS_BADGE: Record<InternshipBatchStatus, { label: string; className: string }> = {
   ACTIVE: {
@@ -110,6 +113,31 @@ export default function AdminBatchesPage() {
   const [courseFilter, setCourseFilter] = useState("");
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [rosterError, setRosterError] = useState<string | null>(null);
+
+  // Telegram Notify Modal + linked stats
+  const authToken = useSelector((state: any) => state.auth?.token);
+  const [notifyBatch, setNotifyBatch] = useState<InternshipBatch | null>(null);
+  const [tgStats, setTgStats] = useState<Record<string, { total: number; linked: number }>>({});
+
+  useEffect(() => {
+    if (!authToken) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/telegram-bot/batches/stats`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (active && json?.stats) setTgStats(json.stats);
+      } catch {
+        // Ignore if bot module disabled
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authToken]);
 
   const {
     data: rosterData,
@@ -474,6 +502,33 @@ export default function AdminBatchesPage() {
                   )}
                 </div>
 
+                {/* Telegram Linked Progress Bar */}
+                {(() => {
+                  const st = tgStats[batch.id] || {
+                    total: (batch as any).studentCount ?? (batch as any).memberCount ?? 0,
+                    linked: 0,
+                  };
+                  const pct = st.total > 0 ? Math.min(100, Math.round((st.linked / st.total) * 100)) : 0;
+                  return (
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        <span>Telegram Alerts</span>
+                        <span>
+                          {st.linked} / {st.total} linked
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all ${
+                            pct >= 75 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-indigo-500"
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Actions */}
                 <div className="mt-auto pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
                   <button
@@ -490,7 +545,15 @@ export default function AdminBatchesPage() {
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-sky-600 dark:hover:bg-sky-700 cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    <span>{canWriteBatches ? "Manage Roster" : "View Students"}</span>
+                    <span>{canWriteBatches ? "Roster" : "Students"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setNotifyBatch(batch)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>Notify</span>
                   </button>
                   {canWriteBatches && (
                     <>
@@ -941,6 +1004,18 @@ export default function AdminBatchesPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {notifyBatch && (
+        <NotifyBatchModal
+          batch={notifyBatch}
+          linked={tgStats[notifyBatch.id]?.linked || 0}
+          total={
+            tgStats[notifyBatch.id]?.total ??
+            ((notifyBatch as any).studentCount ?? (notifyBatch as any).memberCount ?? 0)
+          }
+          onClose={() => setNotifyBatch(null)}
+        />
       )}
     </div>
   );

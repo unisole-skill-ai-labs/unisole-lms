@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { formatIstDisplay } from "../utils/timezone";
 import AttendanceChartsCard from "../components/lms/AttendanceChartsCard";
+import { TelegramConnectBanner } from "../components/TelegramAlertsCard";
 import {
   allowDevCurriculumFallback,
   filterVisibleModules,
@@ -528,6 +529,9 @@ export default function DashboardPage() {
             </div>
           )}
         </motion.div>
+
+        {/* ─── Telegram Class Alerts Banner (only shown if not connected yet) ─── */}
+        <TelegramConnectBanner />
 
         {/* ─── Bento Row 1: Dark Hero Spotlight (2 cols) + Quick Stats Stack (1 col) ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
