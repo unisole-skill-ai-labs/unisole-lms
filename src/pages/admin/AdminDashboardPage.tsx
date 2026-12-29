@@ -17,6 +17,7 @@ import {
 import { useGetAdminSummaryLiteQuery } from "../../store/apiSlice";
 import { Skeleton, EmptyState } from "../../components/ui/PageShell";
 import { Sparkline } from "../../components/ui/Sparkline";
+import TelegramBotCard from "../../components/admin/TelegramBotCard";
 
 function formatRelativeTime(iso?: string) {
   if (!iso) return "Just now";
@@ -352,6 +353,8 @@ export default function AdminDashboardPage() {
           </div>
         </motion.section>
       </div>
+
+      <TelegramBotCard />
     </div>
   );
 }
