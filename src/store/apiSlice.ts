@@ -85,6 +85,12 @@ export const apiSlice = createApi({
     "LessonAiGeneration",
     "Attendance",
     "Notifications",
+    "Notices",
+    "Doubts",
+    "Logbook",
+    "Batches",
+    "Reports",
+    "CollegePortal",
   ],
   endpoints: (builder) => ({
     // ─── Auth Endpoints ──────────────────────────────────────────────────────────
@@ -863,6 +869,142 @@ export const apiSlice = createApi({
       invalidatesTags: ["Notifications"],
     }),
 
+    // Notices (Role-based Broadcasts: Admin/PM -> CM/Mentor/Student, CM -> Mentor/Student, Mentor -> Student)
+    getAdminNoticesMeta: builder.query<{
+      allowedTargetRoles: Array<"COURSE_MANAGER" | "MENTOR" | "STUDENT">;
+      canSend: boolean;
+      senderRole: string;
+    }, void>({
+      query: () => "/api/admin/notices/meta",
+      providesTags: ["Notices"],
+    }),
+    getAdminNoticesInbox: builder.query<{
+      notices: NoticeItem[];
+      unreadCount: number;
+    }, void>({
+      query: () => "/api/admin/notices/inbox",
+      providesTags: ["Notices"],
+    }),
+    getAdminNoticesSent: builder.query<{
+      notices: SentNoticeItem[];
+      canViewAll: boolean;
+    }, { scope?: "mine" | "all" } | void>({
+      query: (arg) =>
+        arg && arg.scope === "all"
+          ? "/api/admin/notices/sent?scope=all"
+          : "/api/admin/notices/sent",
+      providesTags: ["Notices"],
+    }),
+    createAdminNotice: builder.mutation<
+      { success: boolean; data: SentNoticeItem },
+      {
+        title: string;
+        body: string;
+        priority: "NORMAL" | "IMPORTANT" | "URGENT";
+        targetRoles: Array<"COURSE_MANAGER" | "MENTOR" | "STUDENT">;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/admin/notices",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAdminNoticeRead: builder.mutation<any, string>({
+      query: (id) => ({
+        url: `/api/admin/notices/${encodeURIComponent(id)}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAllAdminNoticesRead: builder.mutation<{ updated: number }, void>({
+      query: () => ({
+        url: "/api/admin/notices/read-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    deleteAdminNotice: builder.mutation<{ deleted: boolean; id: string }, string>({
+      query: (id) => ({
+        url: `/api/admin/notices/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    getLmsNotices: builder.query<{
+      notices: NoticeItem[];
+      unreadCount: number;
+    }, void>({
+      query: () => "/api/lms/notices",
+      providesTags: ["Notices"],
+    }),
+    markLmsNoticeRead: builder.mutation<any, string>({
+      query: (id) => ({
+        url: `/api/lms/notices/${encodeURIComponent(id)}/read`,
+        method: "PATCH",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    markAllLmsNoticesRead: builder.mutation<{ updated: number }, void>({
+      query: () => ({
+        url: "/api/lms/notices/read-all",
+        method: "POST",
+      }),
+      invalidatesTags: ["Notices"],
+    }),
+    getMyDoubts: builder.query<
+      {
+        doubts: Array<{
+          id: string;
+          lessonId: string;
+          lessonTitle: string | null;
+          courseId: string | null;
+          questionNumbers: number[];
+          doubtText: string;
+          status: string;
+          adminReply: string | null;
+          resolvedAt: string | null;
+          createdAt: string;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/doubts",
+      providesTags: ["Doubts"],
+    }),
+    createMyDoubt: builder.mutation<
+      { doubt: any },
+      { topic?: string; doubtText: string; courseId?: string | null }
+    >({
+      query: (body) => ({
+        url: "/api/lms/doubts",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Doubts"],
+    }),
+    getLogbookChecklist: builder.query<
+      {
+        items: Array<{
+          itemNumber: number;
+          key: string;
+          title: string;
+          reviewedBy: string;
+          status: "APPROVED" | "IN_PROGRESS" | "NOT_STARTED";
+        }>;
+        approvedCount: number;
+        totalCount: number;
+      },
+      string | void
+    >({
+      query: (pathwayId) =>
+        pathwayId
+          ? `/api/lms/logbook/checklist?pathwayId=${encodeURIComponent(pathwayId)}`
+          : "/api/lms/logbook/checklist",
+      providesTags: ["Logbook", "Reports", "Certificates"],
+    }),
+
     // Mentorship Allocation Endpoints
     getAdminMentors: builder.query({
       query: () => "/api/lms/mentors",
@@ -1433,8 +1575,784 @@ export const apiSlice = createApi({
       query: () => "/api/orders/dues",
       providesTags: ["User"],
     }),
+
+    // ─── NEP Digital Logbook (120 Hours) ──────────────────────────────────────
+    getLogbookEntries: builder.query<LogbookListResponse, { pathwayId?: string } | void>({
+      query: (params) => {
+        const pathwayId = params && params.pathwayId ? `?pathwayId=${encodeURIComponent(params.pathwayId)}` : "";
+        return `/api/lms/logbook${pathwayId}`;
+      },
+      providesTags: ["Logbook"],
+    }),
+    createLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        pathwayId: string;
+        batchId?: string | null;
+        weekNumber: number;
+        entryDate: string;
+        hoursCompleted: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
+        summary: string;
+        proofUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/logbook",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    updateLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        id: string;
+        pathwayId?: string;
+        batchId?: string | null;
+        weekNumber?: number;
+        entryDate?: string;
+        hoursCompleted?: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
+        summary?: string;
+        proofUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    deleteLogbookEntry: builder.mutation<
+      { deleted: boolean; id: string; summary: LogbookSummary },
+      string
+    >({
+      query: (id) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    getLogbookReviewEntries: builder.query<
+      { entries: LogbookEntry[] },
+      { status?: string; pathwayId?: string; batchId?: string; userId?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.userId) qs.set("userId", params.userId);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/logbook/review${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Logbook"],
+    }),
+    verifyLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      { id: string; status: "VERIFIED" | "NEEDS_REVISION"; reviewerNote?: string | null }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}/verify`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+    adminUpdateLogbookEntry: builder.mutation<
+      { entry: LogbookEntry; summary: LogbookSummary },
+      {
+        id: string;
+        pathwayId?: string;
+        batchId?: string | null;
+        weekNumber?: number;
+        entryDate?: string;
+        hoursCompleted?: number;
+        activityType?: LogbookActivityType;
+        title?: string | null;
+        learningOutcome?: string | null;
+        location?: string | null;
+        startTime?: string | null;
+        endTime?: string | null;
+        lessonId?: string | null;
+        summary?: string;
+        proofUrl?: string | null;
+        status?: LogbookStatus;
+        reviewerNote?: string | null;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/logbook/${encodeURIComponent(id)}/admin`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Logbook"],
+    }),
+
+    // ─── Internship Batches & Roster (40–50 students / batch) ────────────────
+    getMyBatches: builder.query<{ batches: InternshipBatch[] }, void>({
+      query: () => "/api/lms/batches/my-batch",
+      providesTags: ["Batches"],
+    }),
+    getAdminBatches: builder.query<
+      { batches: InternshipBatch[] },
+      { status?: string; pathwayId?: string; collegeId?: string; mentorId?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.mentorId) qs.set("mentorId", params.mentorId);
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/batches${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Batches"],
+    }),
+    createAdminBatch: builder.mutation<
+      { batch: InternshipBatch },
+      {
+        name: string;
+        groupingLevel?: InternshipBatchGrouping;
+        pathwayId?: string | null;
+        collegeId?: string | null;
+        mentorId?: string | null;
+        supervisorId?: string | null;
+        capacity?: number;
+        meetingLink?: string | null;
+        scheduleText?: string | null;
+        status?: InternshipBatchStatus;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/batches",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    updateAdminBatch: builder.mutation<
+      { batch: InternshipBatch },
+      {
+        id: string;
+        name?: string;
+        groupingLevel?: InternshipBatchGrouping;
+        pathwayId?: string | null;
+        collegeId?: string | null;
+        mentorId?: string | null;
+        supervisorId?: string | null;
+        capacity?: number;
+        meetingLink?: string | null;
+        scheduleText?: string | null;
+        status?: InternshipBatchStatus;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(id)}`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    deleteAdminBatch: builder.mutation<{ deleted: boolean; id: string }, string>({
+      query: (id) => ({
+        url: `/api/lms/batches/${encodeURIComponent(id)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    getBatchRoster: builder.query<
+      { batch: InternshipBatch; members: BatchRosterMember[] },
+      string
+    >({
+      query: (id) => `/api/lms/batches/${encodeURIComponent(id)}/roster`,
+      providesTags: ["Batches"],
+    }),
+    assignStudentsToBatch: builder.mutation<
+      { added: number; skipped: number; batch: InternshipBatch },
+      { batchId: string; userIds: string[] }
+    >({
+      query: ({ batchId, userIds }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(batchId)}/roster`,
+        method: "POST",
+        body: { userIds },
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    removeStudentFromBatch: builder.mutation<
+      { removed: boolean; batch: InternshipBatch },
+      { batchId: string; userId: string }
+    >({
+      query: ({ batchId, userId }) => ({
+        url: `/api/lms/batches/${encodeURIComponent(batchId)}/roster/${encodeURIComponent(userId)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Batches"],
+    }),
+    getUnassignedBatchStudents: builder.query<
+      { students: UnassignedStudentCandidate[] },
+      | {
+          batchId?: string;
+          search?: string;
+          pathwayId?: string;
+          college?: string;
+          program?: string;
+          limit?: number;
+        }
+      | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.search) qs.set("search", params.search);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.college) qs.set("college", params.college);
+          if (params.program) qs.set("program", params.program);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/batches/unassigned-students${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Batches"],
+    }),
+
+    // ─── HPU NEP 2025 Internship Reports & Marks (50 + 50) ────────────────────
+    getReportTemplate: builder.query<HpuReportTemplate, void>({
+      query: () => "/api/lms/reports/template",
+    }),
+    getMyReports: builder.query<
+      { reports: InternshipReport[] },
+      { pathwayId?: string } | void
+    >({
+      query: (params) => {
+        const pathwayId =
+          params && params.pathwayId
+            ? `?pathwayId=${encodeURIComponent(params.pathwayId)}`
+            : "";
+        return `/api/lms/reports/me${pathwayId}`;
+      },
+      providesTags: ["Reports"],
+    }),
+    saveMyReport: builder.mutation<
+      { report: InternshipReport },
+      {
+        pathwayId: string;
+        batchId?: string | null;
+        reportTitle?: string | null;
+        workProfile?: string | null;
+        learningSummary?: string | null;
+        challengesFaced?: string | null;
+        draftFileUrl?: string | null;
+        status?: "DRAFT" | "SUBMITTED";
+      }
+    >({
+      query: (body) => ({
+        url: "/api/lms/reports/me",
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Reports"],
+    }),
+    getReportReviewList: builder.query<
+      { reports: InternshipReport[] },
+      { status?: string; pathwayId?: string; batchId?: string; userId?: string; limit?: number } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.status) qs.set("status", params.status);
+          if (params.pathwayId) qs.set("pathwayId", params.pathwayId);
+          if (params.batchId) qs.set("batchId", params.batchId);
+          if (params.userId) qs.set("userId", params.userId);
+          if (params.limit) qs.set("limit", String(params.limit));
+        }
+        const queryStr = qs.toString();
+        return `/api/lms/reports/review${queryStr ? `?${queryStr}` : ""}`;
+      },
+      providesTags: ["Reports"],
+    }),
+    evaluateReport: builder.mutation<
+      { report: InternshipReport },
+      {
+        id: string;
+        status?: "NEEDS_REVISION" | "APPROVED";
+        reportMarks?: number | null;
+        vivaMarks?: number | null;
+        externalMentorMarks?: number | null;
+        reviewerNote?: string | null;
+      }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `/api/lms/reports/${encodeURIComponent(id)}/evaluate`,
+        method: "PATCH",
+        body,
+      }),
+      invalidatesTags: ["Reports"],
+    }),
+
+    // ─── Read-Only College Partner Portal ─────────────────────────────────────
+    getCollegeMe: builder.query<CollegeMeResponse, { collegeId?: string } | void>({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/me${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeColleges: builder.query<{ colleges: Array<{ id: string; name: string | null }> }, void>({
+      query: () => "/api/college/colleges",
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeStudents: builder.query<
+      { students: CollegeStudentRow[] },
+      { collegeId?: string; search?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.search) qs.set("search", params.search);
+        }
+        const s = qs.toString();
+        return `/api/college/students${s ? `?${s}` : ""}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeBatches: builder.query<
+      { batches: CollegeBatchRow[] },
+      { collegeId?: string } | void
+    >({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/batches${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeLogbooks: builder.query<
+      { entries: CollegeLogbookRow[] },
+      { collegeId?: string; status?: string } | void
+    >({
+      query: (params) => {
+        const qs = new URLSearchParams();
+        if (params) {
+          if (params.collegeId) qs.set("collegeId", params.collegeId);
+          if (params.status) qs.set("status", params.status);
+        }
+        const s = qs.toString();
+        return `/api/college/logbooks${s ? `?${s}` : ""}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    verifyCollegeLogbookEntry: builder.mutation<
+      { entry: { id: string; status: string; verifiedAt: string | null; reviewerNote: string | null } },
+      { id: string; collegeId?: string; reviewerNote?: string | null }
+    >({
+      query: ({ id, collegeId, reviewerNote }) => {
+        const qs = collegeId ? `?collegeId=${encodeURIComponent(collegeId)}` : "";
+        return {
+          url: `/api/college/logbooks/${encodeURIComponent(id)}/verify${qs}`,
+          method: "PATCH",
+          body: { reviewerNote },
+        };
+      },
+      invalidatesTags: ["CollegePortal"],
+    }),
+    getCollegeReports: builder.query<
+      { reports: CollegeReportRow[] },
+      { collegeId?: string } | void
+    >({
+      query: (params) => {
+        const qs = params && params.collegeId ? `?collegeId=${encodeURIComponent(params.collegeId)}` : "";
+        return `/api/college/reports${qs}`;
+      },
+      providesTags: ["CollegePortal"],
+    }),
+    getCollegeFaculty: builder.query<{ faculty: CollegeFacultyUser[] }, void>({
+      query: () => "/api/college/faculty",
+      providesTags: ["CollegePortal"],
+    }),
+    upsertCollegeFaculty: builder.mutation<
+      { faculty: CollegeFacultyUser; created: boolean },
+      {
+        name: string;
+        phone: string;
+        email?: string | null;
+        password: string;
+        collegeRole: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR";
+        collegeId: string;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/college/faculty",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["CollegePortal"],
+    }),
+    removeCollegeFacultyRole: builder.mutation<{ removed: boolean; id: string }, string>({
+      query: (userId) => ({
+        url: `/api/college/faculty/${encodeURIComponent(userId)}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["CollegePortal"],
+    }),
+
+    // ─── One-Click Batch NEP 2025 Certificates ────────────────────────────────
+    getCertificateNepBatches: builder.query<
+      {
+        batches: Array<{
+          id: string;
+          name: string;
+          status: string;
+          pathwayTitle: string | null;
+          mentorName: string | null;
+          studentCount: number;
+        }>;
+      },
+      void
+    >({
+      query: () => "/api/admin/certificates/nep-batches",
+      providesTags: ["Certificates"],
+    }),
+    getInternshipEligibility: builder.query<
+      {
+        isInternshipEligible: boolean;
+        eligiblePathways: Array<{ id: string; title: string; slug: string }>;
+      },
+      void
+    >({
+      query: () => "/api/lms/internship-eligibility",
+      providesTags: ["Enrollment"],
+    }),
+    batchGenerateNepCertificates: builder.mutation<
+      {
+        batchName: string;
+        generated: number;
+        skipped: number;
+        certificates: any[];
+      },
+      {
+        batchId: string;
+        programName?: string | null;
+        mentorName?: string | null;
+        credits?: number;
+        durationHours?: number;
+        issuedAt?: string | null;
+      }
+    >({
+      query: (body) => ({
+        url: "/api/admin/certificates/batch-generate",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["Certificates"],
+    }),
   }),
 });
+
+export interface CollegeMeResponse {
+  scope: {
+    userId: string;
+    role: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR" | "ADMIN";
+    collegeId: string | null;
+    collegeName: string | null;
+    isAdminPreview: boolean;
+  };
+  features: { hasBatches: boolean; hasLogbook: boolean; hasReports: boolean };
+  summary: {
+    totalStudents: number;
+    paidStudents: number;
+    pendingStudents: number;
+    batchCount: number;
+    avgVerifiedHours: number;
+    reportsSubmitted: number;
+    certificatesIssued: number;
+  };
+}
+
+export interface CollegeStudentRow {
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  pathwayTitle: string | null;
+  paymentStatus: "PAID" | "PENDING";
+  batchName: string | null;
+  totalHours: number;
+  verifiedHours: number;
+  reportStatus: string | null;
+  totalMarks: number | null;
+  certificateNumber: string | null;
+}
+
+export interface CollegeBatchRow {
+  id: string;
+  name: string;
+  groupingLevel: string;
+  pathwayTitle: string | null;
+  collegeName: string | null;
+  mentorName: string | null;
+  supervisorName: string | null;
+  capacity: number;
+  scheduleText: string | null;
+  meetingLink: string | null;
+  status: string;
+  studentCount: number;
+}
+
+export interface CollegeLogbookRow {
+  id: string;
+  userId: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  pathwayTitle: string | null;
+  weekNumber: number;
+  entryDate: string;
+  hoursCompleted: number;
+  summary: string;
+  proofUrl: string | null;
+  status: string;
+  reviewerNote: string | null;
+  verifiedAt: string | null;
+}
+
+export interface CollegeReportRow {
+  id: string;
+  userId: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  pathwayTitle: string | null;
+  reportTitle: string | null;
+  draftFileUrl: string | null;
+  status: string;
+  reportMarks: number | null;
+  vivaMarks: number | null;
+  totalMarks: number | null;
+  reviewerNote: string | null;
+  updatedAt: string;
+}
+
+export interface CollegeFacultyUser {
+  id: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeId: string | null;
+  collegeName?: string | null;
+  collegeRole: "COLLEGE_COORDINATOR" | "FACULTY_SUPERVISOR";
+}
+
+export type InternshipReportStatus = "DRAFT" | "SUBMITTED" | "NEEDS_REVISION" | "APPROVED";
+
+export interface NoticeItem {
+  id: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  senderDesignation: string | null;
+  title: string;
+  body: string;
+  priority: "NORMAL" | "IMPORTANT" | "URGENT";
+  targetRoles: string[];
+  createdAt: string;
+  isRead: boolean;
+  readAt: string | null;
+}
+
+export interface SentNoticeItem {
+  id: string;
+  senderId: string;
+  senderRole: string;
+  senderName: string;
+  senderDesignation: string | null;
+  title: string;
+  body: string;
+  priority: "NORMAL" | "IMPORTANT" | "URGENT";
+  targetRoles: string[];
+  createdAt: string;
+  readCount: number;
+}
+
+export interface HpuReportTemplate {
+  notificationRef: string;
+  credits: number;
+  durationHours: number;
+  totalMarks: number;
+  evaluationBreakdown: {
+    reportMarksMax: number;
+    vivaMarksMax: number;
+  };
+  organizationProfile: {
+    name: string;
+    mode: string;
+    summary: string;
+    deliverables: string[];
+  };
+  sections: Array<{
+    number: number;
+    title: string;
+    source: string;
+  }>;
+}
+
+export interface InternshipReport {
+  id: string;
+  userId: string;
+  pathwayId: string;
+  batchId: string | null;
+  reportTitle: string | null;
+  workProfile: string | null;
+  learningSummary: string | null;
+  challengesFaced: string | null;
+  draftFileUrl: string | null;
+  status: InternshipReportStatus;
+  reportMarks: number | null;
+  vivaMarks: number | null;
+  externalMentorMarks: number | null;
+  totalMarks: number | null;
+  reviewerNote: string | null;
+  evaluatedBy: string | null;
+  evaluatedAt: string | null;
+  submittedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  studentName?: string | null;
+  studentPhone?: string | null;
+  studentEmail?: string | null;
+  collegeName?: string | null;
+  universityRollNumber?: string | null;
+  pathwayTitle?: string | null;
+  evaluatorName?: string | null;
+}
+
+export type LogbookStatus = "DRAFT" | "SUBMITTED" | "VERIFIED" | "NEEDS_REVISION";
+
+export type LogbookActivityType = "THEORY" | "PRACTICAL" | "FIELD_WORK";
+
+export interface LogbookEntry {
+  id: string;
+  userId: string;
+  pathwayId: string;
+  batchId: string | null;
+  weekNumber: number;
+  entryDate: string;
+  hoursCompleted: number;
+  activityType?: LogbookActivityType;
+  title?: string | null;
+  learningOutcome?: string | null;
+  location?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  lessonId?: string | null;
+  summary: string;
+  proofUrl: string | null;
+  status: LogbookStatus;
+  verifiedBy: string | null;
+  verifiedAt: string | null;
+  reviewerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+  studentName?: string | null;
+  studentPhone?: string | null;
+  studentEmail?: string | null;
+  pathwayTitle?: string | null;
+  verifierName?: string | null;
+}
+
+export interface LogbookActivityBreakdown {
+  totalHours: number;
+  verifiedHours: number;
+  targetHours: number;
+}
+
+export interface LogbookSummary {
+  totalHours: number;
+  verifiedHours: number;
+  targetHours: number;
+  progressPct: number;
+  byActivityType?: Record<LogbookActivityType, LogbookActivityBreakdown>;
+}
+
+export interface LogbookListResponse {
+  entries: LogbookEntry[];
+  summary: LogbookSummary;
+}
+
+export type InternshipBatchGrouping = "PROJECT" | "DOMAIN";
+export type InternshipBatchStatus = "DRAFT" | "ACTIVE" | "COMPLETED" | "ARCHIVED";
+
+export interface InternshipBatch {
+  id: string;
+  name: string;
+  groupingLevel: InternshipBatchGrouping;
+  pathwayId: string | null;
+  collegeId: string | null;
+  mentorId: string | null;
+  supervisorId: string | null;
+  capacity: number;
+  meetingLink: string | null;
+  scheduleText: string | null;
+  status: InternshipBatchStatus;
+  createdAt: string;
+  updatedAt: string;
+  studentCount?: number;
+  pathwayTitle?: string | null;
+  collegeName?: string | null;
+  mentorName?: string | null;
+  supervisorName?: string | null;
+}
+
+export interface BatchRosterMember {
+  id: string;
+  batchId: string;
+  userId: string;
+  assignedBy: string | null;
+  assignedAt: string;
+  studentName: string | null;
+  studentPhone: string | null;
+  studentEmail: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  selectedPathwayTitle: string | null;
+}
+
+export interface UnassignedStudentCandidate {
+  userId: string;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+  collegeId: string | null;
+  collegeName: string | null;
+  programName: string | null;
+  universityRollNumber: string | null;
+  selectedPathwayId: string | null;
+  selectedPathwayTitle: string | null;
+}
 
 export const {
   useCheckUserMutation,
@@ -1571,4 +2489,51 @@ export const {
   useDeleteAdminCertificateMutation,
   useLazyGetAdminCertificateQrQuery,
   useGetMyDuesQuery,
+  useGetLogbookEntriesQuery,
+  useCreateLogbookEntryMutation,
+  useUpdateLogbookEntryMutation,
+  useDeleteLogbookEntryMutation,
+  useGetLogbookReviewEntriesQuery,
+  useVerifyLogbookEntryMutation,
+  useAdminUpdateLogbookEntryMutation,
+  useGetMyBatchesQuery,
+  useGetAdminBatchesQuery,
+  useCreateAdminBatchMutation,
+  useUpdateAdminBatchMutation,
+  useDeleteAdminBatchMutation,
+  useGetBatchRosterQuery,
+  useAssignStudentsToBatchMutation,
+  useRemoveStudentFromBatchMutation,
+  useGetUnassignedBatchStudentsQuery,
+  useGetReportTemplateQuery,
+  useGetMyReportsQuery,
+  useSaveMyReportMutation,
+  useGetReportReviewListQuery,
+  useEvaluateReportMutation,
+  useGetCollegeMeQuery,
+  useGetCollegeCollegesQuery,
+  useGetCollegeStudentsQuery,
+  useGetCollegeBatchesQuery,
+  useGetCollegeLogbooksQuery,
+  useVerifyCollegeLogbookEntryMutation,
+  useGetCollegeReportsQuery,
+  useGetCollegeFacultyQuery,
+  useUpsertCollegeFacultyMutation,
+  useRemoveCollegeFacultyRoleMutation,
+  useGetCertificateNepBatchesQuery,
+  useBatchGenerateNepCertificatesMutation,
+  useGetInternshipEligibilityQuery,
+  useGetAdminNoticesMetaQuery,
+  useGetAdminNoticesInboxQuery,
+  useGetAdminNoticesSentQuery,
+  useCreateAdminNoticeMutation,
+  useMarkAdminNoticeReadMutation,
+  useMarkAllAdminNoticesReadMutation,
+  useDeleteAdminNoticeMutation,
+  useGetLmsNoticesQuery,
+  useMarkLmsNoticeReadMutation,
+  useMarkAllLmsNoticesReadMutation,
+  useGetLogbookChecklistQuery,
+  useGetMyDoubtsQuery,
+  useCreateMyDoubtMutation,
 } = apiSlice;

@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useState, useEffect, useMemo, useRef } from "rea
 
 const LessonStudyAidsPanels = lazy(() => import("../components/lms/LessonStudyAidsPanels"));
 const AskUnisoleAiPanel = lazy(() => import("../components/lms/AskUnisoleAiPanel"));
+const QuickLogbookModal = lazy(() => import("../components/lms/QuickLogbookModal"));
 const UnisoleVideoPlayer = lazy(() => import("../components/lms/UnisoleVideoPlayer"));
 import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -11,6 +12,7 @@ import {
   Bell,
   FileQuestion,
   BookOpen,
+  BookOpenCheck,
   ChevronRight,
   Play,
   Pause,
@@ -115,6 +117,10 @@ export default function LmsPlayerPage() {
   const { pathwayId: rawPathwayId } = useParams();
   const pathwayId = rawPathwayId === "course1" ? "cs-agentic" : rawPathwayId;
   const navigate = useNavigate();
+  const [logbookModal, setLogbookModal] = useState<{
+    open: boolean;
+    activityType: "THEORY" | "PRACTICAL" | "FIELD_WORK";
+  }>({ open: false, activityType: "THEORY" });
 
   useEffect(() => {
     if (rawPathwayId === "course1") {
@@ -2405,6 +2411,17 @@ export default function LmsPlayerPage() {
 
               {selectedLesson?.id && !isQuiz && !isAssignment && (
                 <Suspense fallback={null}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="player-update-logbook-theory-btn"
+                      onClick={() => setLogbookModal({ open: true, activityType: "THEORY" })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition-colors"
+                    >
+                      <BookOpenCheck className="w-3.5 h-3.5" />
+                      <span>Update Logbook (Theory / Field Work)</span>
+                    </button>
+                  </div>
                   <AskUnisoleAiPanel
                     lessonId={selectedLesson.id}
                     lessonTitle={cleanLessonTitle(selectedLesson.title || "Lesson")}
@@ -2499,6 +2516,17 @@ export default function LmsPlayerPage() {
 
               {selectedLesson?.id && !isQuiz && !isAssignment && (
                 <Suspense fallback={null}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="player-update-logbook-theory-btn"
+                      onClick={() => setLogbookModal({ open: true, activityType: "THEORY" })}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition-colors"
+                    >
+                      <BookOpenCheck className="w-3.5 h-3.5" />
+                      <span>Update Logbook (Theory / Field Work)</span>
+                    </button>
+                  </div>
                   <AskUnisoleAiPanel
                     lessonId={selectedLesson.id}
                     lessonTitle={cleanLessonTitle(selectedLesson.title || "Lesson")}
@@ -2829,6 +2857,18 @@ export default function LmsPlayerPage() {
                 courseId={pathwayId}
                 onSubmitted={() => markLessonComplete(selectedLesson.id)}
               />
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  data-testid="player-update-logbook-practical-btn"
+                  onClick={() => setLogbookModal({ open: true, activityType: "PRACTICAL" })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 hover:border-emerald-400 cursor-pointer transition-colors"
+                >
+                  <BookOpenCheck className="w-3.5 h-3.5" />
+                  <span>Log Practical / Field Work to Internship Logbook</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -2837,6 +2877,20 @@ export default function LmsPlayerPage() {
       </div>
 
       {/* Bottom Sticky Lesson Navigation */}
+      {logbookModal.open && (
+        <Suspense fallback={null}>
+          <QuickLogbookModal
+            open={logbookModal.open}
+            onClose={() => setLogbookModal((prev) => ({ ...prev, open: false }))}
+            defaultPathwayId={
+              String(pathwayId || "").toLowerCase().includes("internship") ? pathwayId : ""
+            }
+            defaultActivityType={logbookModal.activityType}
+            defaultTitle={cleanLessonTitle(selectedLesson?.title || "")}
+            defaultLessonId={selectedLesson?.id}
+          />
+        </Suspense>
+      )}
       <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-[#0B1120]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-sky-500/20 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
         <div className="max-w-3xl lg:max-w-4xl mx-auto px-4 sm:px-6 flex items-center justify-between">
           <button

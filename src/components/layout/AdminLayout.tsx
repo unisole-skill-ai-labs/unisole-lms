@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   LayoutDashboard,
   BookOpen,
+  BookOpenCheck,
   Calendar,
   CalendarCheck,
   Users,
@@ -21,11 +22,15 @@ import {
   X,
   Award,
   MessageSquare,
+  Layers,
+  FileText,
+  GraduationCap,
   Search,
+  Megaphone,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
-import { useGetAdminSummaryLiteQuery } from "../../store/apiSlice";
+import { useGetAdminSummaryLiteQuery, useGetAdminNoticesInboxQuery } from "../../store/apiSlice";
 
 export default function AdminLayout() {
   const { user } = useSelector((state: any) => state.auth);
@@ -66,12 +71,18 @@ export default function AdminLayout() {
   const canReviewSubmissions = isAdmin || isMentor;
   const canViewCourses = isAdmin || isProgramManager || isCourseManager;
   const canViewStudents = isAdmin || isMentor;
-  const canViewAttendance = isAdmin || isProgramManager || isCourseManager;
+  const canViewAttendance = isAdmin || isProgramManager || isCourseManager || isMentor;
+  const canViewCertificates = isAdmin || isProgramManager || isCourseManager;
 
   const { data: summaryLiteRes } = useGetAdminSummaryLiteQuery(undefined, {
     skip: !canReviewSubmissions,
   });
   const toReviewCount = Number(summaryLiteRes?.data?.toReview || 0);
+
+  const { data: noticesInboxRes } = useGetAdminNoticesInboxQuery(undefined, {
+    pollingInterval: 60000,
+  });
+  const unreadNoticesCount = Number(noticesInboxRes?.unreadCount || 0);
 
   useEffect(() => {
     setMobileMenuOpen(false);
@@ -100,6 +111,13 @@ export default function AdminLayout() {
 
   const primaryItems = [
     { name: "Dashboard", path: "/admin", icon: LayoutDashboard, end: true },
+    {
+      name: "Notices",
+      path: "/admin/notices",
+      icon: Megaphone,
+      end: false,
+      badge: unreadNoticesCount > 0 ? unreadNoticesCount : undefined,
+    },
     ...(canViewCourses
       ? [{ name: "Courses", path: "/admin/courses", icon: BookOpen, end: false }]
       : []),
@@ -125,6 +143,21 @@ export default function AdminLayout() {
       : []),
   ];
 
+  const nepItems = [
+    ...(canViewStudents || isProgramManager
+      ? [{ name: "Batches", path: "/admin/batches", icon: Layers, end: false }]
+      : []),
+    ...(canReviewSubmissions
+      ? [
+          { name: "Logbook", path: "/admin/logbook", icon: BookOpenCheck, end: false },
+          { name: "Reports & Marks", path: "/admin/reports", icon: FileText, end: false },
+        ]
+      : []),
+    ...(isAdmin
+      ? [{ name: "College Portal", path: "/college", icon: GraduationCap, end: false }]
+      : []),
+  ];
+
   const scheduleItems = [
     { name: "Calendar", path: "/admin/calendar", icon: Calendar, end: false },
     ...(canViewAttendance
@@ -135,6 +168,10 @@ export default function AdminLayout() {
             icon: CalendarCheck,
             end: false,
           },
+        ]
+      : []),
+    ...(canViewCertificates
+      ? [
           {
             name: "Certificates",
             path: "/admin/certificates",
@@ -288,6 +325,17 @@ export default function AdminLayout() {
             </span>
           </div>
           {primaryItems.map(renderNavLink)}
+
+          {nepItems.length > 0 && (
+            <>
+              <div className="pt-5 pb-1.5 px-3">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                  NEP Internship
+                </span>
+              </div>
+              {nepItems.map(renderNavLink)}
+            </>
+          )}
 
           <div className="pt-5 pb-1.5 px-3">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">

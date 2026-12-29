@@ -4,6 +4,7 @@ import { useDispatch } from "react-redux";
 import { setCredentials } from "./store/authSlice";
 import Layout from "./components/layout/Layout";
 import ProtectedRoute from "./components/guards/ProtectedRoute";
+import InternshipOnlyRoute from "./components/guards/InternshipOnlyRoute";
 import ChunkErrorBoundary from "./components/common/ChunkErrorBoundary";
 import PageSkeletonFallback from "./components/common/PageSkeletonFallback";
 import { routeLoaders, prefetchCoreRoutesOnIdle } from "./utils/routePrefetch";
@@ -13,6 +14,7 @@ const DashboardPage = lazy(routeLoaders.dashboard);
 const PathwayDetailPage = lazy(routeLoaders.pathwayDetail);
 const EnrolledCoursesPage = lazy(routeLoaders.enrolled);
 const ActivitiesPage = lazy(routeLoaders.activities);
+const LogbookPage = lazy(routeLoaders.logbook);
 const LmsPlayerPage = lazy(routeLoaders.player);
 const ModulePage = lazy(routeLoaders.module);
 const LoginPage = lazy(routeLoaders.login);
@@ -37,6 +39,13 @@ const StudentsPage = lazy(routeLoaders.adminStudents);
 const AdminAttendancePage = lazy(() => import("./pages/admin/AdminAttendancePage"));
 const AdminCertificatesPage = lazy(() => import("./pages/admin/AdminCertificatesPage"));
 const AdminDoubtsPage = lazy(() => import("./pages/admin/AdminDoubtsPage"));
+const AdminLogbookPage = lazy(routeLoaders.adminLogbook);
+const AdminBatchesPage = lazy(() => import("./pages/admin/AdminBatchesPage"));
+const AdminReportsPage = lazy(() => import("./pages/admin/AdminReportsPage"));
+const AdminNoticesPage = lazy(() => import("./pages/admin/AdminNoticesPage"));
+const ReportPage = lazy(() => import("./pages/ReportPage"));
+const CollegeLoginPage = lazy(() => import("./pages/college/CollegeLoginPage"));
+const CollegeDashboardPage = lazy(() => import("./pages/college/CollegeDashboardPage"));
 const AdminLoginPage = lazy(routeLoaders.adminLogin);
 
 function RedirectToPathwayOverview() {
@@ -76,6 +85,39 @@ export default function App() {
               <AdminLoginPage />
             </Suspense>
           </ChunkErrorBoundary>
+        }
+      />
+
+      {/* Dedicated College Partner Portal (Read-Only) */}
+      <Route
+        path="/college/login"
+        element={
+          <ChunkErrorBoundary>
+            <Suspense fallback={<PageSkeletonFallback />}>
+              <CollegeLoginPage />
+            </Suspense>
+          </ChunkErrorBoundary>
+        }
+      />
+      <Route
+        path="/college"
+        element={
+          <ProtectedRoute
+            allowedRoles={[
+              "COLLEGE_COORDINATOR",
+              "FACULTY_SUPERVISOR",
+              "ADMIN",
+              "SUPER_ADMIN",
+            ]}
+            redirectTo="/dashboard"
+            loginPath="/college/login"
+          >
+            <ChunkErrorBoundary>
+              <Suspense fallback={<PageSkeletonFallback />}>
+                <CollegeDashboardPage />
+              </Suspense>
+            </ChunkErrorBoundary>
+          </ProtectedRoute>
         }
       />
 
@@ -121,6 +163,10 @@ export default function App() {
         <Route path="attendance" element={<AdminAttendancePage />} />
         <Route path="certificates" element={<AdminCertificatesPage />} />
         <Route path="doubts" element={<AdminDoubtsPage />} />
+        <Route path="logbook" element={<AdminLogbookPage />} />
+        <Route path="batches" element={<AdminBatchesPage />} />
+        <Route path="reports" element={<AdminReportsPage />} />
+        <Route path="notices" element={<AdminNoticesPage />} />
       </Route>
 
       {/* Dedicated Full-Bleed Split-Screen Auth Pages */}
@@ -212,6 +258,26 @@ export default function App() {
           element={
             <ProtectedRoute>
               <ActivitiesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="logbook"
+          element={
+            <ProtectedRoute>
+              <InternshipOnlyRoute featureName="The 120-hour Digital Logbook">
+                <LogbookPage />
+              </InternshipOnlyRoute>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="report"
+          element={
+            <ProtectedRoute>
+              <InternshipOnlyRoute featureName="The HPU NEP Internship Report">
+                <ReportPage />
+              </InternshipOnlyRoute>
             </ProtectedRoute>
           }
         />

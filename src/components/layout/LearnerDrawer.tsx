@@ -7,6 +7,7 @@ import {
   Calendar,
   Activity,
   BookOpen,
+  BookOpenCheck,
   Bell,
   HelpCircle,
   X,
@@ -20,7 +21,10 @@ import {
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
-import { useGetMyPathwaysQuery } from "../../store/apiSlice";
+import {
+  useGetMyPathwaysQuery,
+  useGetInternshipEligibilityQuery,
+} from "../../store/apiSlice";
 
 interface LearnerDrawerProps {
   isOpen: boolean;
@@ -39,6 +43,11 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
   const [selectedCohort, setSelectedCohort] = useState<string>("");
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
+
+  const { data: eligibilityData } = useGetInternshipEligibilityQuery(undefined, {
+    skip: !isAuthenticated,
+  });
+  const isInternshipEligible = Boolean(eligibilityData?.isInternshipEligible);
 
   useEffect(() => {
     setIsTransitioning(true);
@@ -235,6 +244,16 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
       icon: BookOpen,
       to: "/enrolled",
     },
+    ...(isInternshipEligible
+      ? [
+          {
+            id: "logbook",
+            name: "Logbook",
+            icon: BookOpenCheck,
+            to: "/logbook",
+          },
+        ]
+      : []),
     {
       id: "notifications",
       name: "Notifications",
@@ -244,7 +263,7 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
     },
     {
       id: "support",
-      name: "Support",
+      name: "Ask Mentor",
       icon: HelpCircle,
       to: "/support",
       badge: null,
@@ -523,7 +542,7 @@ export default function LearnerDrawer({ isOpen, onClose }: LearnerDrawerProps) {
       {/* Confirmation Modal: Sign Out (D1) */}
       {confirmSignOut && (
         <div
-          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/60"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-[1px]"
           onClick={() => setConfirmSignOut(false)}
         >
           <div

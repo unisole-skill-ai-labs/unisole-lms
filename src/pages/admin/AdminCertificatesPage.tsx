@@ -5,17 +5,22 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Layers,
+  Loader2,
   Pencil,
   Plus,
   QrCode,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  useBatchGenerateNepCertificatesMutation,
   useCreateAdminCertificateMutation,
   useDeleteAdminCertificateMutation,
   useGetAdminCertificatesQuery,
+  useGetCertificateNepBatchesQuery,
   useLazyGetAdminCertificateQrQuery,
   useUpdateAdminCertificateMutation,
 } from "../../store/apiSlice";
@@ -58,6 +63,47 @@ export default function AdminCertificatesPage() {
     svg: string;
     pngDataUrl: string;
   } | null>(null);
+
+  // Batch NEP Certificate Modal
+  const [batchModalOpen, setBatchModalOpen] = useState(false);
+  const { data: nepBatchesData, isFetching: nepBatchesLoading } = useGetCertificateNepBatchesQuery(
+    undefined,
+    { skip: !batchModalOpen }
+  );
+  const [batchGenerate, { isLoading: isBatchGenerating }] = useBatchGenerateNepCertificatesMutation();
+  const [batchId, setBatchId] = useState("");
+  const [batchProgramName, setBatchProgramName] = useState("");
+  const [batchMentorName, setBatchMentorName] = useState("");
+  const [batchCredits, setBatchCredits] = useState("4");
+  const [batchHours, setBatchHours] = useState("120");
+  const [batchIssuedAt, setBatchIssuedAt] = useState(() => new Date().toISOString().slice(0, 10));
+  const [batchError, setBatchError] = useState<string | null>(null);
+
+  const handleBatchGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBatchError(null);
+    if (!batchId) {
+      setBatchError("Please select a batch.");
+      return;
+    }
+    try {
+      const res = await batchGenerate({
+        batchId,
+        programName: batchProgramName.trim() || null,
+        mentorName: batchMentorName.trim() || null,
+        credits: Number(batchCredits) || 4,
+        durationHours: Number(batchHours) || 120,
+        issuedAt: batchIssuedAt || null,
+      }).unwrap();
+      setBatchModalOpen(false);
+      toast.success(
+        `Batch "${res.batchName}": generated ${res.generated} NEP certificate(s), skipped ${res.skipped} (existing/blank).`
+      );
+      refetch();
+    } catch (err: any) {
+      setBatchError(err?.data?.error || err?.data?.message || "Failed to generate batch certificates.");
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -163,6 +209,20 @@ export default function AdminCertificatesPage() {
       title="Certificates & Verification QR"
       description="Issue, manage, and generate verification QR codes for unisole.org/verify."
       className="max-w-6xl"
+      actions={
+        <Button
+          type="button"
+          size="sm"
+          variant="success"
+          icon={Layers}
+          onClick={() => {
+            setBatchError(null);
+            setBatchModalOpen(true);
+          }}
+        >
+          Batch Generate (NEP)
+        </Button>
+      }
     >
       {/* Add / Edit Form */}
       <form
@@ -464,6 +524,141 @@ export default function AdminCertificatesPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Batch Generate NEP Certificates Modal */}
+      {batchModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#111113] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-200/70 dark:border-zinc-800">
+              <div>
+                <h2 className="text-base font-bold text-zinc-950 dark:text-white">
+                  Batch Generate NEP 2025 Certificates
+                </h2>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                  Auto-includes Marks (/100), 4 Credits / 120 Hours, Roll No., &amp; External Mentor.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isBatchGenerating && setBatchModalOpen(false)}
+                className="p-1.5 rounded-lg text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleBatchGenerate} className="p-5 space-y-3.5">
+              {batchError && (
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 text-xs font-semibold text-red-700">
+                  {batchError}
+                </div>
+              )}
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                  Select Internship Batch *
+                </span>
+                <select
+                  required
+                  value={batchId}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    setBatchId(id);
+                    const found = (nepBatchesData?.batches || []).find((b) => b.id === id);
+                    if (found) {
+                      if (!batchProgramName && found.pathwayTitle) setBatchProgramName(found.pathwayTitle);
+                      if (!batchMentorName && found.mentorName) setBatchMentorName(found.mentorName);
+                    }
+                  }}
+                  className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                >
+                  <option value="">
+                    {nepBatchesLoading ? "Loading batches..." : "Choose a batch..."}
+                  </option>
+                  {(nepBatchesData?.batches || []).map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.studentCount} students)
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                  Program Name (optional override)
+                </span>
+                <input
+                  value={batchProgramName}
+                  onChange={(e) => setBatchProgramName(e.target.value)}
+                  placeholder="Defaults to batch pathway title"
+                  className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                  External Mentor Name (optional override)
+                </span>
+                <input
+                  value={batchMentorName}
+                  onChange={(e) => setBatchMentorName(e.target.value)}
+                  placeholder="Defaults to assigned batch mentor"
+                  className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                />
+              </label>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                    Credits
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={batchCredits}
+                    onChange={(e) => setBatchCredits(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                    Hours
+                  </span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={batchHours}
+                    onChange={(e) => setBatchHours(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+                    Issue Date
+                  </span>
+                  <input
+                    type="date"
+                    value={batchIssuedAt}
+                    onChange={(e) => setBatchIssuedAt(e.target.value)}
+                    className="w-full px-2.5 py-2 rounded-lg text-xs bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800">
+                <Button type="button" variant="outline" size="sm" onClick={() => !isBatchGenerating && setBatchModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button type="submit" variant="success" size="sm" loading={isBatchGenerating} icon={Layers}>
+                  Generate for Batch
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Radix Delete Confirmation Dialog */}
       <ConfirmDialog

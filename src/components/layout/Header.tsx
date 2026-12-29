@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Compass,
   BookOpen,
+  BookOpenCheck,
   LogOut,
   LogIn,
   User,
@@ -19,13 +20,19 @@ import {
   CheckCircle2,
   Bell,
   AlertCircle,
+  MessageSquare,
 } from "lucide-react";
 import { logout } from "../../store/authSlice";
 import { useTheme } from "../../context/ThemeContext";
 import Button from "../ui/Button";
 import LearnerDrawer from "./LearnerDrawer";
 import { prefetchByPath, getPrefetchHandlers } from "../../utils/routePrefetch";
-import { useGetNotificationsQuery, useGetMyDuesQuery } from "../../store/apiSlice";
+import {
+  useGetNotificationsQuery,
+  useGetLmsNoticesQuery,
+  useGetMyDuesQuery,
+  useGetInternshipEligibilityQuery,
+} from "../../store/apiSlice";
 
 export default function Header() {
   const { isAuthenticated, user } = useSelector((state: any) => state.auth);
@@ -42,7 +49,11 @@ export default function Header() {
     skip: !isAuthenticated,
     pollingInterval: 60000,
   });
-  const unreadCount = notifData?.unreadCount || 0;
+  const { data: noticeData } = useGetLmsNoticesQuery(undefined, {
+    skip: !isAuthenticated,
+    pollingInterval: 60000,
+  });
+  const unreadCount = (notifData?.unreadCount || 0) + (noticeData?.unreadCount || 0);
 
   const { data: duesData } = useGetMyDuesQuery(undefined, {
     skip: !isAuthenticated,
@@ -50,9 +61,18 @@ export default function Header() {
   const dues = duesData?.dues || [];
   const totalDuePaise = dues.reduce((sum, d) => sum + (Number(d.totalPaise) || 0), 0);
 
+  const { data: eligibilityData } = useGetInternshipEligibilityQuery(undefined, {
+    skip: !isAuthenticated,
+  });
+  const isInternshipEligible = Boolean(eligibilityData?.isInternshipEligible);
+
   const navLinks = [
     { name: "Dashboard", path: "/", icon: LayoutDashboard },
     { name: "Courses", path: "/enrolled", icon: BookOpen, authRequired: true },
+    ...(isInternshipEligible
+      ? [{ name: "Logbook", path: "/logbook", icon: BookOpenCheck, authRequired: true }]
+      : []),
+    { name: "Ask Mentor", path: "/support", icon: MessageSquare, authRequired: true },
     { name: "SmartBoard", path: "/smartboard", icon: Sparkles, authRequired: true },
   ];
 

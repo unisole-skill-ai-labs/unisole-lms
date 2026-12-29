@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSelector } from "react-redux";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -64,6 +65,9 @@ function formatDateTime(iso?: string | null) {
 }
 
 export default function AdminDoubtsPage() {
+  const reduxToken = useSelector((state: any) => state?.auth?.token as string | undefined);
+  const authToken = reduxToken || getAuthToken();
+
   const [doubts, setDoubts] = useState<AdminDoubtItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -81,9 +85,8 @@ export default function AdminDoubtsPage() {
     setLoading(true);
     setErrorMsg(null);
     try {
-      const token = getAuthToken();
       const res = await fetch(`${API_BASE_URL}/api/lms/assignments/doubts/admin`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: `Bearer ${authToken}` },
       });
       const data = await res.json();
       if (!res.ok) {
@@ -113,11 +116,10 @@ export default function AdminDoubtsPage() {
     setPreviewError(null);
     setPreviewLesson({ id: lessonId, title: fallbackTitle || lessonId });
     try {
-      const token = getAuthToken();
       const res = await fetch(
         `${API_BASE_URL}/api/lms/lessons/${encodeURIComponent(lessonId)}`,
         {
-          headers: { Authorization: `Bearer ${token}` },
+          headers: { Authorization: `Bearer ${authToken}` },
         }
       );
       const data = await res.json();
@@ -145,14 +147,13 @@ export default function AdminDoubtsPage() {
     setSavingId(doubtId);
     setErrorMsg(null);
     try {
-      const token = getAuthToken();
       const res = await fetch(
         `${API_BASE_URL}/api/lms/assignments/doubts/${encodeURIComponent(doubtId)}`,
         {
           method: "PATCH",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
+            Authorization: `Bearer ${authToken}`,
           },
           body: JSON.stringify({
             status: nextStatus,
